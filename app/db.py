@@ -38,3 +38,6 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+import app.sync_hooks  # noqa: F401,E402  (memasang event listener; tidak ada efek samping lain)

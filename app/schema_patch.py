@@ -17,6 +17,14 @@ logger = logging.getLogger(__name__)
 COLUMNS = (
     ("accounts", "cached_balance", "INTEGER NOT NULL DEFAULT 0"),
     ("accounts", "balance_updated_at", "DATETIME"),
+    # --- sync metadata (aplikasi Android) ---
+    ("accounts", "client_id", "VARCHAR(36)"),
+    ("accounts", "updated_at", "DATETIME"),
+    ("categories", "client_id", "VARCHAR(36)"),
+    ("categories", "updated_at", "DATETIME"),
+    ("budgets", "client_id", "VARCHAR(36)"),
+    ("budgets", "updated_at", "DATETIME"),
+    ("transactions", "client_id", "VARCHAR(36)"),  # updated_at & deleted_at sudah ada
 )
 
 

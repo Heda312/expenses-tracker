@@ -12,12 +12,14 @@ from datetime import datetime, timezone
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    Column,
     DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
     String,
+    Table,
     Text,
     UniqueConstraint,
 )
@@ -51,6 +53,10 @@ class Account(Base):
     # cepat oleh API/bot tanpa agregasi ulang.
     cached_balance: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     balance_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    # Metadata sinkronisasi mobile (lihat app/sync_hooks.py).
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 import hashlib
@@ -89,6 +95,9 @@ class Category(Base):
     color: Mapped[str] = mapped_column(String(9), default="#34d399")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
 
 class Transaction(Base):
     __tablename__ = "transactions"
@@ -122,6 +131,8 @@ class Transaction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True)
 
     account: Mapped["Account"] = relationship(foreign_keys=[account_id])
     to_account: Mapped["Account | None"] = relationship(foreign_keys=[to_account_id])
@@ -163,7 +174,61 @@ class Budget(Base):
 
     category: Mapped["Category"] = relationship()
 
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
     __table_args__ = (UniqueConstraint("category_id", "period", name="uq_budget_category_period"),)
+
+
+class Goal(Base):
+    """Target nabungan dari aplikasi Android.
+
+    Timestamp disimpan VERBATIM sebagai string dari klien (bukan waktu server)
+    karena klien membandingkannya sebagai string untuk last-write-wins.
+    """
+
+    __tablename__ = "goals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    local_id: Mapped[str] = mapped_column(String(36), unique=True)
+    name: Mapped[str] = mapped_column(String(120))
+    target_amount: Mapped[int] = mapped_column(Integer, default=0)
+    color: Mapped[str | None] = mapped_column(String(9), nullable=True)
+    deadline: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    created_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    updated_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    deleted: Mapped[int] = mapped_column(Integer, default=0)
+
+    deposits: Mapped[list["GoalDeposit"]] = relationship(
+        back_populates="goal", cascade="all, delete-orphan", order_by="GoalDeposit.date")
+
+
+class GoalDeposit(Base):
+    __tablename__ = "goal_deposits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"))
+    local_id: Mapped[str] = mapped_column(String(36))
+    amount: Mapped[int] = mapped_column(Integer, default=0)
+    date: Mapped[str] = mapped_column(String(10))
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    goal: Mapped["Goal"] = relationship(back_populates="deposits")
+
+    __table_args__ = (UniqueConstraint("goal_id", "local_id", name="uq_goal_deposit"),)
+
+
+# Bukan model ORM — hanya perlu ada di metadata supaya create_all (test/fallback)
+# ikut membuatkannya; jalur produksi membuatnya lewat migrasi b5_sync.
+sync_tombstones = Table(
+    "sync_tombstones",
+    Base.metadata,
+    Column("id", Integer, primary_key=True),
+    Column("entity", String(20)),
+    Column("client_id", String(36)),
+    Column("deleted_at", DateTime),
+    Index("ix_tomb_deleted_at", "deleted_at"),
+)
 
 
 class User(Base):

@@ -26,6 +26,7 @@ from app.routers import (
     export,
     ocr,
     settings_page,
+    sync,
     transactions,
 )
 from app.security import RedirectToLogin, require_user
@@ -215,4 +216,5 @@ app.include_router(export.router)
 app.include_router(ocr.router)
 app.include_router(settings_page.router)
 app.include_router(api.router)
+app.include_router(sync.router)
 app.include_router(webhook.router)

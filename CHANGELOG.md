@@ -3,6 +3,15 @@
 Semua perubahan penting pada Catat didokumentasikan di file ini.
 Format mengikuti Keep a Changelog dan project mengikuti Semantic Versioning.
 
+## [1.4.0] - 2026-11-23
+
+### Added
+
+- Sinkronisasi dua-arah dengan aplikasi Android: `POST/GET /api/v1/sync` (push idempoten via `client_id`, pull inkremental via cursor timestamp UTC detik) untuk dompet, kategori, transaksi, dan budget.
+- Stempel metadata sync otomatis dari semua jalur tulis (web, bot, API) lewat listener `app/sync_hooks.py`; hard-delete dompet/kategori/budget dirambatkan sebagai tombstone (`sync_tombstones`).
+- Target nabungan: model `Goal`/`GoalDeposit` + endpoint `/api/v1/goals` (full-list pull tanpa cursor, `updated_at` verbatim dari ponsel untuk LWW string, dokumen deposit utuh).
+- Migrasi `b5_sync`: kolom `client_id`/`updated_at` + backfill UUID, indeks, tabel tombstone dan goals; penambal `schema_patch` mengikuti.
+
 ## [1.3.0] - 2026-11-20
 
 ### Changed
