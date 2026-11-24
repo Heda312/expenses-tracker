@@ -18,11 +18,16 @@ from datetime import datetime, timezone
 from sqlalchemy import event, inspect, text
 from sqlalchemy.orm import Session
 
-from app.models import Account, Budget, Category, Transaction
+from app.models import Account, Budget, Category, ChatMessage, Transaction
 
-_MODELS = (Account, Budget, Category, Transaction)
-_TABLE = {Account: "accounts", Category: "categories",
-          Transaction: "transactions", Budget: "budgets"}
+_MODELS = (Account, Budget, Category, Transaction, ChatMessage)
+_TABLE = {
+    Account: "accounts",
+    Category: "categories",
+    Transaction: "transactions",
+    Budget: "budgets",
+    ChatMessage: "chats",
+}
 _ACCOUNT_BALANCE_ONLY = {"cached_balance", "balance_updated_at"}
 
 

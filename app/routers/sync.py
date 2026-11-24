@@ -12,18 +12,20 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import (Account, Budget, Category, Goal, GoalDeposit, Transaction,
-                        category_color, sync_tombstones, utcnow)
+from app.models import (Account, Budget, Category, ChatMessage, Goal, GoalDeposit,
+                        Transaction, category_color, sync_tombstones, utcnow)
 from app.routers.api import require_api_auth
 from app.services import cleanup, wallet
 from app.services.dates import TZ, to_local, to_utc
 
 router = APIRouter(prefix="/api/v1", tags=["sync"])
+
+SOURCE_ALLOWED = {"app", "ai", "web", "bot", "import", "telegram"}
 
 # ---------------------------------------------------------------------------
 # Helper
@@ -59,43 +61,60 @@ def _find(model, local_id: str, db: Session):
 # ---------------------------------------------------------------------------
 
 class AccountChange(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     local_id: str; name: str; kind: str
     opening_balance: int = 0; archived: bool = False
     updated_at: str; deleted: bool = False
 
 class CategoryChange(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     local_id: str; name: str; kind: str
     color: str | None = None; sort_order: int = 0
     updated_at: str; deleted: bool = False
 
 class TxChange(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     local_id: str; kind: str; amount: int
     account_local_id: str | None = None
     to_account_local_id: str | None = None
     category_local_id: str | None = None
     merchant: str | None = None; note: str | None = None
     occurred_at: str; status: str = "confirmed"
+    source: str | None = None
     updated_at: str; deleted: bool = False
 
 class BudgetChange(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     local_id: str; category_local_id: str; period: str
     amount: int; updated_at: str; deleted: bool = False
 
+class ChatChange(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    local_id: str
+    session_id: str
+    role: str
+    content: str
+    created_at: str | None = None
+    updated_at: str
+    deleted: bool = False
+
 class SyncPushRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     accounts: List[AccountChange] = []
     categories: List[CategoryChange] = []
     transactions: List[TxChange] = []
     budgets: List[BudgetChange] = []
+    chats: List[ChatChange] = []
 
 
 # ---------------------------------------------------------------------------
-# A) POST /sync  (PUSH)  — urut FK-safe: akun/kategori -> transaksi -> budget -> hard-delete
+# A) POST /sync  (PUSH)  — urut FK-safe: akun/kategori -> transaksi -> budget -> hard-delete -> chat
 # ---------------------------------------------------------------------------
 
 @router.post("/sync")
 def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
               _auth=Depends(require_api_auth)):
-    res: dict = {"accounts": [], "categories": [], "transactions": [], "budgets": []}
+    res: dict = {"accounts": [], "categories": [], "transactions": [], "budgets": [], "chats": []}
 
     def echo(bucket: str, local_id: str, row=None, server_id: int | None = None):
         res[bucket].append({
@@ -155,11 +174,11 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
                 row.deleted_at = utcnow(); row.status = "rejected"
             echo("transactions", t.local_id, row)
             continue
+        account_id = acc_pk.get(t.account_local_id)
+        if account_id is None:                            # resolve sebelum db.add(row) agar flush default account aman
+            account_id = wallet.ensure_default_account(db).id
         if row is None:
             row = Transaction(client_id=t.local_id); db.add(row)
-        account_id = acc_pk.get(t.account_local_id)
-        if account_id is None:                            # jangan langgar NOT NULL
-            account_id = wallet.ensure_default_account(db).id
         row.kind = t.kind
         row.amount = int(t.amount)
         row.account_id = account_id
@@ -168,7 +187,8 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
         row.merchant, row.note = t.merchant, t.note
         row.occurred_at = _in_utc(t.occurred_at)
         row.status = t.status or "confirmed"
-        row.source = "app"
+        src = (t.source or "").strip().lower()
+        row.source = src if src in SOURCE_ALLOWED else "app"
         row.deleted_at = None
         db.flush()
         echo("transactions", t.local_id, row)
@@ -212,6 +232,25 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
             cleanup.delete_account(db, row.id, force=True)   # transaksi HP sudah di-soft-delete di (2)
         echo("accounts", a.local_id, server_id=sid)
 
+    # 5) CHAT (upsert by client_id; soft delete native; updated_at distempel listener).
+    for m in payload.chats:
+        row = _find(ChatMessage, m.local_id, db)
+        if m.deleted:
+            if row is not None:
+                row.deleted_at = utcnow()
+            echo("chats", m.local_id, row)
+            continue
+        if row is None:
+            row = ChatMessage(client_id=m.local_id)
+            row.created_at = _in_utc(m.created_at) if m.created_at else utcnow()
+            db.add(row)
+        row.session_id = m.session_id
+        row.role = m.role if m.role in ("user", "assistant") else "user"
+        row.content = m.content
+        row.deleted_at = None
+        db.flush()
+        echo("chats", m.local_id, row)
+
     db.commit()
     wallet.sync_balances(db)                              # jaga cache saldo (sama seperti endpoint lain)
     res["cursor"] = _z(utcnow().replace(microsecond=0))   # posisi setelah batch ini
@@ -235,7 +274,7 @@ def sync_pull(since: str = Query(""), db: Session = Depends(get_db),
             q = q.where(model.updated_at >= start)       # `>=` = tak pernah melewatkan write sedetik
         return db.scalars(q.order_by(model.updated_at, model.id)).all()
 
-    out: dict = {"accounts": [], "categories": [], "transactions": [], "budgets": []}
+    out: dict = {"accounts": [], "categories": [], "transactions": [], "budgets": [], "chats": []}
     stamps: list[datetime] = []
 
     for a in changed(Account):
@@ -261,6 +300,11 @@ def sync_pull(since: str = Query(""), db: Session = Depends(get_db),
         out["budgets"].append(dict(local_id=b.client_id, server_id=b.id,
             category_local_id=cat_cid.get(b.category_id), period=b.period, amount=b.amount,
             updated_at=_z(b.updated_at), deleted=False))
+    for m in changed(ChatMessage):
+        stamps.append(m.updated_at)
+        out["chats"].append(dict(local_id=m.client_id, server_id=m.id, session_id=m.session_id,
+            role=m.role, content=m.content, created_at=_z(m.created_at),
+            updated_at=_z(m.updated_at), deleted=m.deleted_at is not None))
 
     # tombstone: hard-delete dompet/kategori/budget/tx dirambatkan sebagai {local_id, deleted:true}.
     tomb_q = select(sync_tombstones.c.entity, sync_tombstones.c.client_id,
@@ -283,9 +327,11 @@ def sync_pull(since: str = Query(""), db: Session = Depends(get_db),
 # ---------------------------------------------------------------------------
 
 class DepositPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     local_id: str; amount: int; date: str; note: str | None = None
 
 class GoalPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     local_id: str; name: str; target_amount: int
     color: str | None = None; deadline: str | None = None
     account_local_id: str | None = None          # dompet target (B.0) — WAJIB disimpan & di-echo

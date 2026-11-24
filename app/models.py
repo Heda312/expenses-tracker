@@ -219,6 +219,27 @@ class GoalDeposit(Base):
     __table_args__ = (UniqueConstraint("goal_id", "local_id", name="uq_goal_deposit"),)
 
 
+class ChatMessage(Base):
+    """Riwayat percakapan asisten chatbot (disinkronkan dua-arah dengan HP).
+
+    client_id  : UUID pesan (kunci upsert idempoten), distempel sync_hooks bila kosong.
+    session_id : UUID sesi; satu sesi = banyak pesan.
+    updated_at : waktu SERVER (detik, UTC naive) — dipakai klien untuk last-writer-wins.
+    deleted_at : soft delete; baris tetap ada supaya perangkat lain ikut menghapus.
+    """
+
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True)
+    session_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="user")
+    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 # Bukan model ORM — hanya perlu ada di metadata supaya create_all (test/fallback)
 # ikut membuatkannya; jalur produksi membuatnya lewat migrasi b5_sync.
 sync_tombstones = Table(

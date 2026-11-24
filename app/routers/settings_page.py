@@ -15,11 +15,15 @@ from app.models import (
     AuditLog,
     Budget,
     Category,
+    ChatMessage,
+    Goal,
+    GoalDeposit,
     LoginAttempt,
     Merchant,
     Transaction,
     User,
     UserSession,
+    sync_tombstones,
 )
 from app.schemas import PasswordInput
 from app.security import (
@@ -120,11 +124,15 @@ def delete_account(
     # supaya tidak kena FOREIGN KEY constraint.
     try:
         db.execute(delete(AuditLog))
+        db.execute(delete(GoalDeposit))
+        db.execute(delete(Goal))
+        db.execute(delete(ChatMessage))
         db.execute(delete(Budget))
         db.execute(delete(Transaction))
         db.execute(delete(Merchant))
         db.execute(delete(Account))
         db.execute(delete(Category))
+        db.execute(delete(sync_tombstones))
         db.execute(delete(UserSession))
         db.execute(delete(LoginAttempt))
         db.execute(delete(User))
@@ -134,10 +142,6 @@ def delete_account(
         logger.exception("Gagal menghapus data akun")
         return RedirectResponse("/settings?flash=error", status_code=303)
 
-    response = RedirectResponse("/register?flash=deleted", status_code=303)
-    response.delete_cookie(COOKIE_NAME, path="/")
-    return response
-    
     response = RedirectResponse("/register?flash=deleted", status_code=303)
     response.delete_cookie(COOKIE_NAME, path="/")
     return response
