@@ -4,7 +4,7 @@
 
 Input transaksi lewat chat, foto struk (OCR), atau web. Saldo dompet dihitung otomatis dari transaksi. Semua data tersimpan lokal di SQLite.
 
-**Versi:** 1.3.0 &nbsp;·&nbsp; **Lisensi:** MIT &nbsp;·&nbsp; **Python:** 3.11+
+**Versi:** 1.5.0 &nbsp;·&nbsp; **Lisensi:** MIT &nbsp;·&nbsp; **Python:** 3.11+
 
 ---
 
@@ -33,11 +33,15 @@ Input transaksi lewat chat, foto struk (OCR), atau web. Saldo dompet dihitung ot
 
 | Fitur | Keterangan |
 |-------|------------|
-| Dashboard | Ringkasan saldo, cashflow, budget, insight otomatis |
-| Transaksi | CRUD lengkap, filter periode (minggu/bulan/tahun/rentang/semua) |
-| Multi-dompet | Tunai, bank, e-wallet dengan **saldo dinamis** |
-| Kategori | CRUD dengan warna otomatis |
+| Dual-Theme Solid UI | Palet **Organic Beige & Deep Forest Green** (Light default) dan **Solid Slate Matte** (Dark), font self-hosted `Inter` & `JetBrains Mono` tanpa CDN |
+| Dashboard 12-Kolom | 3 KPI utama (`TOTAL SALDO`, `KELUAR BULAN INI`, `MASUK & TABUNGAN`), `SmoothAreaChart` 3-mode (`Harian 14h`, `Kumulatif`, `6 Bulan`), `Alerts Panel` 6 aturan, & status live |
+| Transaksi | CRUD lengkap, badge sumber (`AI`/`Web`/`Bot`/`Import`), filter periode (minggu/bulan/tahun/rentang/semua) |
+| Multi-dompet | Tunai, bank, e-wallet dengan **saldo dinamis** & penanda dompet target tabungan |
+| Target Tabungan (`/goals`) | Target terintegrasi dompet sendiri (Spec B.0), progres langsung dari saldo dompet, setoran otomatis tercatat di ledger |
+| Kategori | CRUD dengan pemilih warna palet earthy + adaptasi kontras otomatis di Dark Mode |
 | Budget | Progress per kategori dengan alert 70%/90%/100% |
+| Asisten Bot AI (`/chats`) | Custom router (OmniRoute/OpenRouter/OpenAI/Groq/Ollama), impor JSON provider, proxy SSE streaming, reasoning accordion, Markdown aman, `ProposalCard` (`source: "ai"`) |
+| Sinkronisasi Android | Sinkronisasi dua-arah (`accounts`, `categories`, `transactions`, `budgets`, `chats`) + `/api/v1/goals` untuk aplikasi Catat Android |
 | OCR Struk | Upload foto struk, nominal terisi otomatis |
 | Import/Export | CSV transaksi (round-trip) dan Excel |
 
@@ -69,7 +73,7 @@ Input transaksi lewat chat, foto struk (OCR), atau web. Saldo dompet dihitung ot
   perlu setup manual.
 - **Jenis dompet terbawa** — tunai/bank/e-wallet tersimpan di kolom
   `Jenis Dompet` dan ditebak dari nama jika kosong.
-- **No LLM** — parsing deterministik, cepat, tanpa biaya API.
+- **Parsing deterministik + AI opsional (BYO Router)** — OCR & Telegram bot tetap cepat tanpa biaya API, sedangkan Asisten Bot AI Web terhubung langsung ke custom endpoint milik pengguna sendiri (API key tersimpan lokal di browser).
 
 ---
 
@@ -80,6 +84,8 @@ Input transaksi lewat chat, foto struk (OCR), atau web. Saldo dompet dihitung ot
 | Web | FastAPI + Jinja2 + Uvicorn |
 | Database | SQLite + SQLAlchemy 2.x + Alembic |
 | Bot | aiogram 3.x |
+| AI Proxy & Sync | httpx (streaming SSE proxy) + REST `/api/v1/sync` & `/api/v1/goals` |
+| Font Offline | Inter & JetBrains Mono (self-hosted TTF) |
 | OCR | RapidOCR (ONNX) |
 | Parsing | rapidfuzz + regex |
 | Keamanan | Argon2id + session cookie |
@@ -457,10 +463,15 @@ expenses/
 │   ├── db.py                # Engine & session
 │   ├── security.py          # Auth, Argon2, session
 │   ├── schema_patch.py      # Penambal kolom skema
+│   ├── sync_hooks.py        # Listener stempel client_id/updated_at & tombstone
 │   ├── seed.py              # Data awal
+│   ├── templating.py        # Helper Jinja2, badge sumber, palet warna
 │   ├── webhook.py           # Webhook Telegram
 │   ├── routers/
-│   │   ├── api.py           # REST API /api/v1 (Hermes)
+│   │   ├── api.py           # REST API /api/v1
+│   │   ├── sync.py          # Sinkronisasi dua-arah (/api/v1/sync & /api/v1/goals)
+│   │   ├── ai_chat.py       # Halaman /chats, aksi ProposalCard, & proxy router AI
+│   │   ├── goals.py         # Target tabungan (/goals)
 │   │   ├── auth.py          # Login/register/logout
 │   │   ├── dashboard.py     # Dashboard
 │   │   ├── transactions.py  # CRUD transaksi
@@ -472,10 +483,11 @@ expenses/
 │   │   └── settings_page.py # Halaman settings
 │   ├── services/
 │   │   ├── wallet.py        # Saldo dompet dinamis + auto-create
+│   │   ├── goals.py         # Target tabungan & dompet tertambat (Spec B.0)
 │   │   ├── importer.py      # Import CSV (round-trip)
 │   │   ├── export_formats.py# Format CSV
 │   │   ├── ledger.py        # Agregasi laporan
-│   │   ├── dashboard.py     # Data dashboard
+│   │   ├── dashboard.py     # Data dashboard, SmoothAreaChart, & 6-rule Alerts
 │   │   ├── periods.py       # Resolusi periode
 │   │   ├── dates.py         # Util tanggal & timezone
 │   │   ├── money.py         # Parsing nominal rupiah
@@ -487,10 +499,10 @@ expenses/
 │   │   ├── budget_alerts.py # Alert budget
 │   │   ├── ingest.py        # Draft transaksi
 │   │   └── xlsx.py          # Export Excel
-│   ├── templates/           # Template Jinja2
-│   └── static/              # CSS & JS
+│   ├── templates/           # Template Jinja2 (termasuk goals.html & chats.html)
+│   └── static/              # CSS dual-theme solid, JS, & fonts/ self-hosted
 ├── alembic/
-│   └── versions/            # Migrasi database
+│   └── versions/            # Migrasi database (termasuk b5_sync & b6_chat_messages)
 ├── docs/
 │   └── API_HERMES.md        # Dokumentasi API
 ├── scripts/                 # Skrip bantu & smoke test
@@ -588,7 +600,7 @@ python -m uvicorn app.main:app --port 8080
 
 ## Changelog
 
-Lihat **[CHANGELOG.md](CHANGELOG.md)** dan **[RELEASE_NOTES_v1.3.0.md](RELEASE_NOTES_v1.3.0.md)**.
+Lihat **[CHANGELOG.md](CHANGELOG.md)**, **[RELEASE_NOTES_v1.5.0.md](RELEASE_NOTES_v1.5.0.md)**, dan **[RELEASE_NOTES_v1.3.0.md](RELEASE_NOTES_v1.3.0.md)**.
 
 ---
 

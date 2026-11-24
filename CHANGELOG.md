@@ -3,6 +3,28 @@
 Semua perubahan penting pada Catat didokumentasikan di file ini.
 Format mengikuti Keep a Changelog dan project mengikuti Semantic Versioning.
 
+## [1.5.0] - 2026-11-24
+
+### Added
+
+- **Dual-Theme Solid UI**: Palet *Organic Beige & Deep Forest Green* (Light default) dan *Solid Slate Matte* (Dark Mode) tanpa glassmorphism, blur, maupun gradien latar; preferensi 3 mode (`Ikuti Sistem`, `Terang`, `Gelap`) dengan skrip anti-FOUC dan adaptasi kontras warna kategori/target otomatis (`adaptAccentForTheme`).
+- **Font Self-Hosted**: Bundling statis `Inter` (400/500/600/700) dan `JetBrains Mono` (500/600/700) di `app/static/fonts/` untuk akses LAN/Tailscale tanpa ketergantungan CDN.
+- **Dashboard 12-Kolom & Analitik v1.0.13**: Strip 3 KPI utama (`TOTAL SALDO` dengan `avg_monthly_net`, `KELUAR BULAN INI`, `MASUK & TABUNGAN`), grafik interaktif zero-CDN SVG `SmoothAreaChart` 3 mode (`Harian 14h`, `Kumulatif`, `6 Bulan`), `Alerts Panel` dengan 6 aturan persis (`Budget terlampaui`, `Budget mendekati batas`, `Lonjakan belanja`, `Puncak harian`, `Bocor halus`, `Keuangan terkendali`), dan pill status `Live`.
+- **Halaman Target Tabungan (`/goals`)**: Manajemen target lengkap dengan dompet tertambat otomatis (Spec B.0), progres dihitung dari saldo dompet aktif, serta pencatatan & hapus log setoran.
+- **Asisten Bot AI Custom Router & `/chats`**: FAB + popup solid 100%, preset router (OmniRoute/OpenRouter/OpenAI/Groq/Ollama), impor JSON konfigurasi provider OmniRoute, proxy SSE streaming terautentikasi (`/api/ai-proxy/models`, `/api/ai-proxy/chat`), akordeon proses berpikir (`reasoning`), renderer Markdown aman tanpa `innerHTML`, `ProposalCard` 4 tipe aksi (`transaction`, `budget`, `goal_deposit`, `edit_transaction`) dengan editor inline & penanda `source: "ai"`, serta halaman `/chats`.
+- **Sinkronisasi `chats` & `source` (Android v1.0.12/v1.0.13)**: Tabel `chat_messages` (`alembic/versions/b6_chat_messages.py`), listener tombstone `"chats"` di `app/sync_hooks.py`, penerimaan `TxChange.source` & `SyncPushRequest.chats` (`extra="ignore"`), serta key `"chats"` selalu hadir di respons `GET /api/v1/sync`.
+
+### Changed
+
+- Badge sumber transaksi (`AI`, `Web`, `Bot`, `Import`) ditampilkan di ringkasan dashboard dan daftar transaksi; halaman Dompet menampilkan banner `TOTAL SALDO` selebar penuh serta penanda `Dompet Target Tabungan`; halaman Kategori dilengkapi pemilih warna palet earthy.
+- Data tanggal pada grafik tren & alert harian dihitung menggunakan tanggal lokal (`Asia/Jakarta`) untuk menghindari pergeseran hari UTC antara 00.00–07.00 WIB.
+- `httpx>=0.27` ditambahkan ke `requirements.txt` untuk kebutuhan streaming AI proxy; `app/routers/settings_page.py` menghapus `goals`, `goal_deposits`, `chat_messages`, dan `sync_tombstones` saat penghapusan akun.
+
+### Fixed
+
+- Memperbaiki urutan resolusi `ensure_default_account` pada `POST /api/v1/sync` agar transaksi tanpa `account_local_id` pada database baru tidak gagal `NOT NULL` saat `flush`.
+- Memperbaiki bentrok properti `dict.items` pada Jinja2 untuk teaser target di `dashboard.html` dan mencegah `loading.js` mengunci form AJAX (`#ai-composer`, `#importForm`, modal kategori).
+
 ## [1.4.0] - 2026-11-23
 
 ### Added

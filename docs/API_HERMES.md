@@ -712,3 +712,9 @@ Panduan praktis saat Hermes memproses perintah pengguna:
 | POST | `/api/v1/import/csv` | Import CSV (multipart) |
 | POST | `/api/v1/import/csv/text` | Import CSV (JSON string) |
 | GET | `/api/v1/export/transactions` | Export transaksi (JSON) |
+| GET | `/api/v1/sync` | Pull delta sinkronisasi mobile (`accounts`, `categories`, `transactions`, `budgets`, `chats`) |
+| POST | `/api/v1/sync` | Push batch sinkronisasi mobile (idempoten via `local_id`, mendukung `source: "ai"` & `chats`) |
+| GET | `/api/v1/goals` | List target tabungan beserta `deposits` & `account_local_id` |
+| POST | `/api/v1/goals` | Buat / upsert target tabungan (LWW string `updated_at`) |
+| PUT | `/api/v1/goals/{goal_id}` | Perbarui target tabungan |
+| DELETE | `/api/v1/goals/{goal_id}` | Soft-delete target tabungan |
