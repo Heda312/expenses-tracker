@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Target Tabungan · {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Target Tabungan</h1>
+    <p class="muted">Setiap target tertambat otomatis ke dompet sendiri agar total saldo tetap sinkron dengan HP</p>
+  </div>
+  <div class="row-actions">
+    <button type="button" class="btn btn-primary" onclick="openGoalCreateModal()">Buat Target</button>
+  </div>
+</div>
+
+<div class="card wallet-summary-banner">
+  <div>
+    <span class="kpi-label"><i class="dot" style="background: var(--live)"></i> TOTAL TERKUMPUL</span>
+    <strong class="kpi-value">{{ format_idr(total_saved) }}</strong>
+  </div>
+  <div class="muted num">
+    {{ goals|length }} target aktif · target {{ format_idr(total_target) }} ({{ total_pct }}%)
+  </div>
+</div>
+
+{% if goals %}
+  <section class="goals-grid">
+    {% for g in goals %}
+      <div class="card goal-card">
+        <div class="account-head">
+          <div>
+            <div class="cell-title-wrap">
+              <i class="dot" style="background: {{ g.color }};" data-accent-hex="{{ g.color }}"></i>
+              <span class="cell-title">{{ g.name }}</span>
+              {% if g.completed %}
+                <span class="badge badge-ok">Tercapai</span>
+              {% endif %}
+            </div>
+            <div class="cell-sub">
+              {% if g.wallet_name %}Dompet: {{ g.wallet_name }}{% else %}Belum tertambat dompet{% endif %}
+              {% if g.deadline %} · Target {{ g.deadline }}{% endif %}
+            </div>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="btn btn-sm btn-ghost"
+                    data-goal='{{ {"id": g.id, "name": g.name, "target_amount": g.target_amount, "deadline": g.deadline or "", "color": g.color} | tojson }}'
+                    onclick="openGoalEditModal(this)">Ubah</button>
+            <form method="post" action="/goals/{{ g.id }}/delete" class="inline-form"
+                  onsubmit="return requestConfirm(this, 'Hapus target {{ g.name }} beserta dompet targetnya?')">
+              <button type="submit" class="btn btn-sm btn-ghost btn-danger">Hapus</button>
+            </form>
+          </div>
+        </div>
+
+        <div>
+          <div class="budget-head" style="margin-bottom: 6px;">
+            <strong class="num">{{ format_idr(g.saved) }}</strong>
+            <span class="num muted">dari {{ format_idr(g.target_amount) }}</span>
+          </div>
+          <div class="bar">
+            <span style="width: {{ g.bar_pct }}%; background: {{ g.color }};" data-accent-hex="{{ g.color }}"></span>
+          </div>
+          <div class="budget-foot" style="margin-top: 6px;">
+            <span class="cell-sub">{{ g.pct }}% tercapai</span>
+            <span class="cell-sub">
+              {% if g.completed %}Target terpenuhi{% else %}Kurang {{ format_idr(g.remaining) }}{% endif %}
+            </span>
+          </div>
+        </div>
+
+        <form method="post" action="/goals/{{ g.id }}/deposit" class="form-grid" style="padding-top: 8px; border-top: 1px solid var(--border);">
+          <div class="form-row">
+            <div class="field">
+              <label for="dep-amt-{{ g.id }}">Setor ke target</label>
+              <input id="dep-amt-{{ g.id }}" name="amount" inputmode="numeric" placeholder="250.000" required>
+            </div>
+            <div class="field">
+              <label for="dep-date-{{ g.id }}">Tanggal</label>
+              <input id="dep-date-{{ g.id }}" name="deposit_date" type="date" value="{{ today }}">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="dep-note-{{ g.id }}">Catatan (opsional)</label>
+              <input id="dep-note-{{ g.id }}" name="note" maxlength="200" placeholder="Tabungan mingguan">
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <label>&nbsp;</label>
+              <button type="submit" class="btn btn-primary btn-sm">Catat Setoran</button>
+            </div>
+          </div>
+        </form>
+
+        <details>
+          <summary class="hint" style="cursor:pointer; margin:0;">Riwayat setoran ({{ g.deposit_count }})</summary>
+          {% if g.deposits %}
+            <div class="list" style="margin-top: 10px;">
+              {% for dep in g.deposits %}
+                <div class="list-row">
+                  <div class="list-main">
+                    <span class="list-title num">+{{ format_idr(dep.amount) }}</span>
+                    <span class="list-sub">{{ dep.date }}{% if dep.note %} · {{ dep.note }}{% endif %}</span>
+                  </div>
+                  <form method="post" action="/goals/{{ g.id }}/deposits/{{ dep.id }}/delete" class="inline-form"
+                        onsubmit="return requestConfirm(this, 'Hapus log setoran dan transaksi terkait?')">
+                    <button type="submit" class="btn btn-sm btn-ghost btn-danger">Hapus</button>
+                  </form>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="hint">Belum ada setoran tercatat.</p>
+          {% endif %}
+        </details>
+      </div>
+    {% endfor %}
+  </section>
+{% else %}
+  <div class="card">
+    <div class="empty">
+      <strong>Belum ada target tabungan</strong>
+      Buat target pertama untuk mulai menyisihkan dana dan memantau progresnya bersama aplikasi Android.
+    </div>
+  </div>
+{% endif %}
+
+<!-- Dialog Buat Target -->
+<dialog id="goal-create-dialog">
+  <form method="post" action="/goals/create" class="form-grid">
+    <div class="dialog-head">
+      <h2>Buat Target Tabungan</h2>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="document.getElementById('goal-create-dialog').close()" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="dialog-body form-grid">
+      <div class="field">
+        <label for="goal-new-name">Nama Target</label>
+        <input id="goal-new-name" name="name" maxlength="120" placeholder="Dana Darurat" required>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="goal-new-target">Nominal Target</label>
+          <input id="goal-new-target" name="target_amount" inputmode="numeric" placeholder="10.000.000" required>
+        </div>
+        <div class="field">
+          <label for="goal-new-initial">Setoran Awal (opsional)</label>
+          <input id="goal-new-initial" name="initial_amount" inputmode="numeric" value="0">
+        </div>
+      </div>
+      <div class="field">
+        <label for="goal-new-deadline">Tenggat (opsional)</label>
+        <input id="goal-new-deadline" name="deadline" type="date">
+      </div>
+      <div class="field">
+        <label>Warna Target</label>
+        <input type="hidden" name="color" id="goal-create-color" value="{{ palette[0] }}">
+        <div class="swatch-grid" data-goal-swatch="goal-create-color">
+          {% for hex in palette %}
+            <button type="button" class="swatch-btn {% if loop.first %}selected{% endif %}"
+                    data-color="{{ hex }}" data-accent-hex="{{ hex }}" style="background: {{ hex }};"
+                    onclick="pickGoalColor('goal-create-color', '{{ hex }}')"></button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('goal-create-dialog').close()">Batal</button>
+      <button type="submit" class="btn btn-primary">Simpan Target</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Dialog Ubah Target -->
+<dialog id="goal-edit-dialog">
+  <form id="goal-edit-form" method="post" action="/goals/0/update" class="form-grid">
+    <div class="dialog-head">
+      <h2>Ubah Target Tabungan</h2>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="document.getElementById('goal-edit-dialog').close()" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="dialog-body form-grid">
+      <div class="field">
+        <label for="goal-edit-name">Nama Target</label>
+        <input id="goal-edit-name" name="name" maxlength="120" required>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="goal-edit-target">Nominal Target</label>
+          <input id="goal-edit-target" name="target_amount" inputmode="numeric" required>
+        </div>
+        <div class="field">
+          <label for="goal-edit-deadline">Tenggat (opsional)</label>
+          <input id="goal-edit-deadline" name="deadline" type="date">
+        </div>
+      </div>
+      <div class="field">
+        <label>Warna Target</label>
+        <input type="hidden" name="color" id="goal-edit-color" value="{{ palette[0] }}">
+        <div class="swatch-grid" data-goal-swatch="goal-edit-color">
+          {% for hex in palette %}
+            <button type="button" class="swatch-btn"
+                    data-color="{{ hex }}" data-accent-hex="{{ hex }}" style="background: {{ hex }};"
+                    onclick="pickGoalColor('goal-edit-color', '{{ hex }}')"></button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('goal-edit-dialog').close()">Batal</button>
+      <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+function pickGoalColor(targetId, hex) {
+  var inp = document.getElementById(targetId);
+  if (inp) inp.value = hex;
+  var grid = document.querySelector('[data-goal-swatch="' + targetId + '"]');
+  if (!grid) return;
+  grid.querySelectorAll('.swatch-btn').forEach(function (btn) {
+    btn.classList.toggle('selected', btn.dataset.color.toLowerCase() === (hex || '').toLowerCase());
+  });
+}
+
+function openGoalCreateModal() {
+  var dlg = document.getElementById('goal-create-dialog');
+  if (dlg) dlg.showModal();
+}
+
+function openGoalEditModal(btn) {
+  var data = JSON.parse(btn.dataset.goal);
+  var form = document.getElementById('goal-edit-form');
+  form.action = '/goals/' + data.id + '/update';
+  document.getElementById('goal-edit-name').value = data.name;
+  document.getElementById('goal-edit-target').value = data.target_amount;
+  document.getElementById('goal-edit-deadline').value = data.deadline || '';
+  pickGoalColor('goal-edit-color', data.color || '{{ palette[0] }}');
+  document.getElementById('goal-edit-dialog').showModal();
+}
+</script>
+{% endblock %}

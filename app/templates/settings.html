@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <h1>Pengaturan</h1>
-    <p class="muted">Akun dan integrasi</p>
+    <p class="muted">Tampilan, asisten AI, akun, dan integrasi</p>
   </div>
 </div>
 
@@ -25,6 +25,149 @@
 
 <section class="grid-2">
   <div class="stack">
+    <!-- Tampilan / Tema -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Tampilan</h2>
+          <p class="card-sub">Palet solid Organic Beige &amp; Deep Forest Green</p>
+        </div>
+      </div>
+      <div class="field">
+        <label>Mode Tema</label>
+        <div class="pill-group" role="group" aria-label="Pilih mode tema">
+          <button type="button" class="choice-pill" data-theme-choice="system" onclick="catatSetTheme('system')">Ikuti Sistem</button>
+          <button type="button" class="choice-pill" data-theme-choice="light" onclick="catatSetTheme('light')">Terang</button>
+          <button type="button" class="choice-pill" data-theme-choice="dark" onclick="catatSetTheme('dark')">Gelap</button>
+        </div>
+        <span class="hint">Disimpan secara lokal di browser ini.</span>
+      </div>
+    </div>
+
+    <!-- Asisten Bot AI (Custom Router) -->
+    <div class="card" id="ai-bot">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Asisten Bot AI</h2>
+          <p class="card-sub">Konfigurasi custom router disimpan lokal di browser (tidak disimpan di server)</p>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div id="ai-cfg-banner" class="ai-status-banner is-warn">
+          <span id="ai-cfg-banner-text">Lengkapi API Router (Base URL, API Key, dan Model) untuk mulai chat.</span>
+        </div>
+
+        <label class="switch-row">
+          <span>Aktifkan asisten AI</span>
+          <input type="checkbox" id="ai-cfg-enabled" checked>
+        </label>
+
+        <div class="field">
+          <label>Template Cepat (Preset)</label>
+          <div class="pill-group">
+            <button type="button" class="choice-pill ai-preset-btn"
+                    data-preset-name="OmniRoute"
+                    data-preset-url="http://localhost:20128/v1"
+                    data-preset-model="cbai/glm-5.3-flash">OmniRoute / Custom</button>
+            <button type="button" class="choice-pill ai-preset-btn"
+                    data-preset-name="OpenRouter"
+                    data-preset-url="https://openrouter.ai/api/v1"
+                    data-preset-model="openai/gpt-4o-mini">OpenRouter</button>
+            <button type="button" class="choice-pill ai-preset-btn"
+                    data-preset-name="OpenAI"
+                    data-preset-url="https://api.openai.com/v1"
+                    data-preset-model="gpt-4o-mini">OpenAI</button>
+            <button type="button" class="choice-pill ai-preset-btn"
+                    data-preset-name="Groq"
+                    data-preset-url="https://api.groq.com/openai/v1"
+                    data-preset-model="llama-3.3-70b-versatile">Groq</button>
+            <button type="button" class="choice-pill ai-preset-btn"
+                    data-preset-name="Ollama"
+                    data-preset-url="http://127.0.0.1:11434/v1"
+                    data-preset-model="qwen2.5:7b">Ollama</button>
+          </div>
+        </div>
+
+        <details>
+          <summary class="hint" style="cursor:pointer; margin:0; font-weight:600;">Impor JSON Konfigurasi Provider (Snippet OmniRoute)</summary>
+          <div class="form-grid" style="margin-top: 10px;">
+            <textarea id="ai-json-import" rows="5" class="num-mono" style="font-size:12px;"
+                      placeholder='"provider": { "name": "OmniRoute", "options": { "baseURL": "http://localhost:20128/v1", "apiKey": "..." }, "models": { "cbai/glm-5.3-flash": {} } }'></textarea>
+            <div class="row-actions">
+              <button type="button" class="btn btn-sm" id="ai-btn-import-json">Impor JSON</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="ai-cfg-name">Nama Provider</label>
+            <input id="ai-cfg-name" type="text" placeholder="OmniRoute">
+          </div>
+          <div class="field">
+            <label for="ai-cfg-baseurl">Base URL Endpoint (/v1)</label>
+            <input id="ai-cfg-baseurl" type="url" placeholder="http://localhost:20128/v1">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="ai-cfg-apikey">API Key</label>
+            <input id="ai-cfg-apikey" type="password" autocomplete="off" placeholder="sk-...">
+          </div>
+          <div class="field">
+            <label for="ai-cfg-model">Model ID</label>
+            <input id="ai-cfg-model" type="text" placeholder="openai/gpt-4o-mini">
+          </div>
+        </div>
+
+        <div id="ai-model-chips" class="pill-group" style="display:none;"></div>
+
+        <div class="row-actions">
+          <button type="button" class="btn btn-sm" id="ai-btn-fetch-models">Ambil daftar model (/models)</button>
+          <button type="button" class="btn btn-sm btn-primary" id="ai-btn-save">Simpan</button>
+          <button type="button" class="btn btn-sm" id="ai-btn-test">Tes koneksi</button>
+        </div>
+        <div id="ai-test-result" class="hint" style="margin:0;"></div>
+
+        <label class="switch-row">
+          <span>Lewatkan via Proxy Server (bebas CORS / LAN / Tailscale)</span>
+          <input type="checkbox" id="ai-cfg-proxy" checked>
+        </label>
+
+        <label class="switch-row">
+          <span>Streaming respons (SSE)</span>
+          <input type="checkbox" id="ai-cfg-stream" checked>
+        </label>
+
+        <label class="switch-row">
+          <span>Tampilkan proses berpikir (reasoning)</span>
+          <input type="checkbox" id="ai-cfg-reasoning" checked>
+        </label>
+
+        <div class="field">
+          <label>Batas riwayat pesan dikirim</label>
+          <div class="pill-group" id="ai-history-pills">
+            <button type="button" class="choice-pill" data-history-limit="6">6</button>
+            <button type="button" class="choice-pill active" data-history-limit="12">12</button>
+            <button type="button" class="choice-pill" data-history-limit="20">20</button>
+            <button type="button" class="choice-pill" data-history-limit="30">30</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ai-cfg-extra-prompt">Instruksi tambahan (opsional)</label>
+          <textarea id="ai-cfg-extra-prompt" rows="2" placeholder="Contoh: Jawab ringkas dengan bahasa Indonesia santai."></textarea>
+        </div>
+
+        <div class="row-actions" style="justify-content: space-between; padding-top: 4px;">
+          <a href="/chats" class="btn btn-sm btn-ghost">Buka riwayat chat</a>
+          <button type="button" class="btn btn-sm btn-danger" id="ai-btn-clear-chats">Hapus semua riwayat chat</button>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-head">
         <div>
@@ -65,25 +208,31 @@
           <label for="delete-password-confirm">Ketik ulang password</label>
           <input id="delete-password-confirm" name="confirm_password" type="password" autocomplete="current-password" required>
         </div>
-        <p class="hint" style="color: var(--danger); margin-bottom: 16px;">
-          Semua data transaksi, dompet, budget, dan akun akan dihapus permanen. Aksi tidak bisa dibatalkan.
+        <p class="hint" style="color: var(--danger); margin-bottom: 10px;">
+          Semua data transaksi, dompet, target, budget, riwayat chat, dan akun akan dihapus permanen. Aksi tidak bisa dibatalkan.
         </p>
         <button class="btn btn-danger btn-block" type="submit">Hapus Akun Permanen</button>
       </form>
     </div>
+  </div>
 
+  <div class="stack">
     <div class="card">
       <div class="card-head">
         <div>
-          <h2 class="card-title">Integrasi</h2>
-          <p class="card-sub">Status layanan terhubung</p>
+          <h2 class="card-title">Integrasi &amp; Sinkronisasi</h2>
+          <p class="card-sub">Status layanan dan sinkronisasi Android v1.0.13</p>
         </div>
       </div>
 
       <div class="info-list">
         <div class="info-row">
           <span>Versi aplikasi</span>
-          <span class="muted num">v{{ app_version }}</span>
+          <span class="muted num-mono">v{{ app_version }}</span>
+        </div>
+        <div class="info-row">
+          <span>Sinkronisasi Mobile</span>
+          <span class="badge badge-ok">Aktif (v1.0.13)</span>
         </div>
         <div class="info-row">
           <span>Bot Telegram</span>
@@ -102,10 +251,6 @@
       </div>
     </div>
 
-
-  </div>
-
-  <div class="stack">
     <div class="card">
       <div class="card-head">
         <div>
@@ -118,7 +263,8 @@
         'merchant': 'Ingatan merchant',
         'fuzzy': 'Mirip merchant',
         'rule': 'Aturan keyword',
-
+        'ai': 'Asisten AI',
+        'api': 'REST API',
         'none': 'Tidak terdeteksi',
         'manual': 'Diisi manual'
       } %}
@@ -137,9 +283,6 @@
             </div>
           {% endfor %}
         </div>
-        <p class="hint">
-
-        </p>
       {% else %}
         <div class="empty">
           <strong>Belum ada data</strong>
@@ -155,8 +298,10 @@
           <p class="card-sub">Unduh transaksi bulan berjalan</p>
         </div>
       </div>
-      <a class="btn btn-block" href="/export.xlsx">Download Excel bulan ini</a>
-      <a class="btn btn-block" href="/export/transaksi.csv">Download CSV transaksi (bisa di-import)</a>
+      <div class="stack" style="gap:10px;">
+        <a class="btn btn-block" href="/export.xlsx">Download Excel bulan ini</a>
+        <a class="btn btn-block" href="/export/transaksi.csv">Download CSV transaksi (bisa di-import)</a>
+      </div>
       <p class="hint">
         Export hanya berisi transaksi. Saat di-import ulang, dompet dan kategori
         dibuat otomatis dari transaksi — termasuk jenis dompetnya (tunai/bank/e-wallet).
@@ -170,29 +315,29 @@
           <p class="card-sub">Upload transaksi dari file CSV</p>
         </div>
       </div>
-      
-      <form id="importForm" class="form-grid">
+
+      <form id="importForm" class="form-grid" data-ajax="1">
         <div class="field">
           <label for="csvFile">Pilih file CSV</label>
           <input type="file" id="csvFile" accept=".csv" required>
           <span class="hint">Format: tanggal, nominal, kategori, merchant, dompet</span>
         </div>
-        <button type="submit" class="btn btn-primary btn-block" id="importBtn">Upload & Import</button>
+        <button type="submit" class="btn btn-primary btn-block" id="importBtn">Upload &amp; Import</button>
       </form>
-      
-      <div id="importResult" style="display:none; margin-top: 1rem;"></div>
-      
-      <details style="margin-top: 1rem;">
-        <summary style="cursor: pointer; color: var(--text-secondary); font-size: 0.875rem;">Format CSV</summary>
-        <div style="margin-top: 0.5rem; padding: 0.75rem; background: var(--bg); border-radius: 6px; font-size: 0.875rem;">
-          <p style="margin-bottom: 0.5rem;"><strong>Header (baris pertama):</strong></p>
+
+      <div id="importResult" style="display:none; margin-top: 12px;"></div>
+
+      <details style="margin-top: 12px;">
+        <summary style="cursor: pointer; color: var(--muted); font-size: 0.875rem;">Format CSV</summary>
+        <div style="margin-top: 8px; padding: 12px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 10px; font-size: 0.85rem;">
+          <p style="margin: 0 0 6px;"><strong>Header (baris pertama):</strong></p>
           <code>tanggal,nominal,kategori,merchant,dompet</code>
-          
-          <p style="margin: 1rem 0 0.5rem;"><strong>Contoh data:</strong></p>
+
+          <p style="margin: 12px 0 6px;"><strong>Contoh data:</strong></p>
           <code>2024-11-01,50000,Makanan,Indomaret,Cash<br>
           01/11/2024,100000,Transport,Grab,GoPay</code>
-          
-          <p style="margin-top: 1rem; color: var(--text-secondary);">
+
+          <p style="margin: 12px 0 0; color: var(--muted);">
             • Kolom wajib: <strong>nominal</strong><br>
             • Tanggal format: YYYY-MM-DD atau DD/MM/YYYY<br>
             • Kategori otomatis dibuat jika belum ada<br>
@@ -208,55 +353,70 @@
 <script>
 document.getElementById('importForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  
+
   const fileInput = document.getElementById('csvFile');
   const file = fileInput.files[0];
   if (!file) return;
-  
+
   const btn = document.getElementById('importBtn');
   const result = document.getElementById('importResult');
-  
+
   btn.disabled = true;
   btn.textContent = 'Mengimport...';
   result.style.display = 'none';
-  
+
   try {
     const formData = new FormData();
     formData.append('file', file);
-    
+
     const res = await fetch('/api/import-csv', {
       method: 'POST',
       body: formData
     });
-    
+
     const data = await res.json();
-    
+
     if (!res.ok) {
       throw new Error(data.detail || 'Import gagal');
     }
-    
-    const wallets = (data.wallets || [])
-      .map((w) => `${w.name}: ${new Intl.NumberFormat('id-ID').format(w.balance)}`)
-      .join('<br>');
 
     result.style.display = 'block';
     result.className = 'alert success';
-    result.innerHTML = `
-      <strong>✅ Import berhasil!</strong><br>
-      ${data.imported} transaksi berhasil diimport
-      ${data.errors > 0 ? `<br><span style="color: var(--orange);">⚠️ ${data.errors} baris error</span>` : ''}
-      ${data.accounts_created && data.accounts_created.length
-        ? `<br>👛 Dompet dibuat: ${data.accounts_created.join(', ')}`
-        : ''}
-      ${wallets ? `<br><br><strong>Saldo dompet:</strong><br>${wallets}` : ''}
-    `;
-    
+    result.innerHTML = '';
+    const box = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = 'Import berhasil!';
+    box.appendChild(title);
+    box.appendChild(document.createElement('br'));
+    box.appendChild(document.createTextNode(`${data.imported} transaksi berhasil diimport`));
+    if (data.errors > 0) {
+      box.appendChild(document.createElement('br'));
+      const warn = document.createElement('span');
+      warn.style.color = 'var(--complementary)';
+      warn.textContent = `${data.errors} baris error`;
+      box.appendChild(warn);
+    }
+    if (data.accounts_created && data.accounts_created.length) {
+      box.appendChild(document.createElement('br'));
+      box.appendChild(document.createTextNode(`Dompet dibuat: ${data.accounts_created.join(', ')}`));
+    }
+    if (data.wallets && data.wallets.length) {
+      box.appendChild(document.createElement('br'));
+      box.appendChild(document.createElement('br'));
+      const wLabel = document.createElement('strong');
+      wLabel.textContent = 'Saldo dompet:';
+      box.appendChild(wLabel);
+      data.wallets.forEach((w) => {
+        box.appendChild(document.createElement('br'));
+        box.appendChild(document.createTextNode(`${w.name}: ${new Intl.NumberFormat('id-ID').format(w.balance)}`));
+      });
+    }
+    result.appendChild(box);
     fileInput.value = '';
-    
   } catch (err) {
     result.style.display = 'block';
     result.className = 'alert error';
-    result.textContent = '❌ ' + err.message;
+    result.textContent = err.message;
   } finally {
     btn.disabled = false;
     btn.textContent = 'Upload & Import';

@@ -3,8 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f3efe6">
+  <meta name="color-scheme" content="light dark">
+  <meta id="meta-theme-color" name="theme-color" content="#f5f2eb">
+  <script>
+  (function () {
+    var mode = localStorage.getItem("catat_theme_mode") || "light";
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var dark = mode === "dark" || (mode === "system" && prefersDark);
+    if (dark) document.documentElement.setAttribute("data-theme", "dark");
+    var meta = document.getElementById("meta-theme-color");
+    if (meta) meta.content = dark ? "#131714" : "#f5f2eb";
+  })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ app_version }}">
   <title>Daftar · {{ app_name }}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ app_version }}">
@@ -47,7 +57,7 @@
         <input id="confirm-password" name="confirm_password" type="password" minlength="12" autocomplete="new-password" required>
       </div>
       <button class="btn btn-primary btn-block" type="submit">Daftar</button>
-      <p class="muted" style="text-align: center; margin-top: 1rem;">
+      <p class="muted" style="text-align: center; margin-top: 8px;">
         Sudah punya akun? <a href="/login">Masuk di sini</a>
       </p>
     </form>

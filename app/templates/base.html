@@ -3,15 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f3efe6">
+  <meta name="color-scheme" content="light dark">
+  <meta id="meta-theme-color" name="theme-color" content="#f5f2eb">
+  <script>
+  (function () {
+    var mode = localStorage.getItem("catat_theme_mode") || "light";
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var dark = mode === "dark" || (mode === "system" && prefersDark);
+    if (dark) document.documentElement.setAttribute("data-theme", "dark");
+    var meta = document.getElementById("meta-theme-color");
+    if (meta) meta.content = dark ? "#131714" : "#f5f2eb";
+  })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ app_version }}">
   <link rel="apple-touch-icon" href="/static/favicon.svg?v={{ app_version }}">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ app_version }}">
-  <style>
-    @keyframes spin { to { transform: rotate(360deg); } }
-  </style>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +27,7 @@
       <span class="brand-mark" aria-hidden="true">C</span>
       <div class="brand-name">
         <span>{{ app_name }}</span>
-        <span class="brand-sub">Pengeluaran Pribadi</span>
+        <span class="brand-sub">Keuangan Pribadi</span>
       </div>
     </div>
 
@@ -50,11 +57,21 @@
         </svg>
         <span>Dompet</span>
       </a>
-      <a class="nav-link {% if page_name == 'budgets' %}active{% endif %}" href="/budgets">
+      <a class="nav-link {% if page_name == 'goals' %}active{% endif %}" href="/goals">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="8"/>
-          <path d="M12 12 15.5 8.5"/>
-          <circle cx="12" cy="12" r="1.8"/>
+          <circle cx="12" cy="12" r="4"/>
+          <circle cx="12" cy="12" r="1"/>
+        </svg>
+        <span>Target</span>
+      </a>
+      <a class="nav-link {% if page_name == 'budgets' %}active{% endif %}" href="/budgets">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19V5"/>
+          <path d="M4 19h16"/>
+          <path d="M8 14v-3"/>
+          <path d="M13 14V8"/>
+          <path d="M18 14v-5"/>
         </svg>
         <span>Budget</span>
       </a>
@@ -67,6 +84,12 @@
         </svg>
         <span>Kategori</span>
       </a>
+      <a class="nav-link {% if page_name == 'chats' %}active{% endif %}" href="/chats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Chat AI</span>
+      </a>
       <a class="nav-link {% if page_name == 'settings' %}active{% endif %}" href="/settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="2.2"/>
@@ -76,15 +99,18 @@
       </a>
     </nav>
 
-    <div class="sidebar-version">v{{ app_version }}</div>
-    <form class="sidebar-footer" method="post" action="/logout">
-      <button class="btn btn-ghost btn-block" type="submit">Keluar</button>
-    </form>
+    <div class="sidebar-tools">
+      <button type="button" class="btn btn-sm btn-block" id="sidebar-theme-toggle" onclick="catatToggleTheme()">
+        Mode Gelap
+      </button>
+      <div class="sidebar-version">v{{ app_version }}</div>
+      <form class="sidebar-footer" method="post" action="/logout">
+        <button class="btn btn-ghost btn-sm btn-block" type="submit">Keluar</button>
+      </form>
+    </div>
   </aside>
 
-   <main class="main">
-     <div class="page-decoration page-decoration-one" aria-hidden="true"></div>
-     <div class="page-decoration page-decoration-two" aria-hidden="true"></div>
+  <main class="main">
     {% set flash_key = request.query_params.get('flash') %}
     {% if flash_key and flash_key in flash_messages %}
       {% set flash_kind, flash_text = flash_messages[flash_key] %}
@@ -94,6 +120,7 @@
     {% block content %}{% endblock %}
   </main>
 </div>
+
 <dialog id="confirm-dialog" class="app-dialog">
   <div class="dialog-head">
     <h2 id="confirm-title">Konfirmasi</h2>
@@ -114,44 +141,77 @@
       <h3 id="alert-title">Info</h3>
       <p id="alert-message"></p>
     </div>
-    <button class="alert-close" onclick="closeAlert()">×</button>
+    <button class="alert-close" type="button" onclick="closeAlert()" aria-label="Tutup">&times;</button>
   </div>
 </div>
 
-<script>
-// Global alert function
-window.showAlert = function(message, type = 'info') {
-  const modal = document.getElementById('alert-modal');
-  const icon = document.getElementById('alert-icon');
-  const title = document.getElementById('alert-title');
-  const msg = document.getElementById('alert-message');
-  
-  const config = {
-    success: { icon: '✅', title: 'Berhasil' },
-    error: { icon: '❌', title: 'Error' },
-    warning: { icon: '⚠️', title: 'Perhatian' },
-    info: { icon: 'ℹ️', title: 'Info' }
-  };
-  
-  const c = config[type] || config.info;
-  icon.textContent = c.icon;
-  title.textContent = c.title;
-  msg.textContent = message;
-  
-  modal.style.display = 'flex';
-};
+<!-- AI Assistant FAB & Solid Popup -->
+<button type="button" id="ai-fab" class="ai-fab" aria-label="Buka Asisten AI">
+  <span class="ai-fab-dot" id="ai-fab-dot"></span>
+  <span>Asisten AI</span>
+</button>
 
-window.closeAlert = function() {
-  document.getElementById('alert-modal').style.display = 'none';
-};
+<div id="ai-overlay" class="ai-overlay" aria-hidden="true">
+  <div id="ai-popup" class="ai-popup" role="dialog" aria-label="Asisten Bot AI">
+    <div class="ai-popup-header">
+      <div class="ai-popup-title">
+        <span class="ai-popup-provider" id="ai-popup-provider">Asisten Catat</span>
+        <span class="ai-popup-model">
+          <span class="dot" id="ai-popup-dot" style="background: var(--live)"></span>
+          <span id="ai-popup-model-label">siap · tersinkron</span>
+        </span>
+      </div>
+      <div class="ai-header-actions">
+        <button type="button" class="ai-icon-btn" id="ai-btn-sessions" title="Riwayat sesi" aria-label="Riwayat sesi">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+        </button>
+        <button type="button" class="ai-icon-btn" id="ai-btn-new" title="Chat baru" aria-label="Chat baru">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button type="button" class="ai-icon-btn" id="ai-btn-expand" title="Perluas/Kecilkan" aria-label="Perluas atau kecilkan">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <a class="ai-icon-btn" href="/settings#ai-bot" id="ai-btn-settings" title="Pengaturan API" aria-label="Pengaturan API">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </a>
+        <button type="button" class="ai-icon-btn" id="ai-btn-close" title="Tutup" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
 
-// Override default alert
-window.alert = function(message) {
-  showAlert(message, 'info');
-};
-</script>
+    <div class="ai-body-wrap">
+      <div id="ai-sessions-drawer" class="ai-sessions-drawer">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <h2 class="card-title">Riwayat Sesi</h2>
+            <p class="card-sub">Tersinkron dengan aplikasi Android</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="ai-sessions-close">Tutup</button>
+        </div>
+        <div id="ai-sessions-list" class="stack" style="gap:8px;"></div>
+      </div>
+
+      <div id="ai-quick-prompts" class="ai-quick-prompts">
+        <button type="button" class="choice-pill" data-prompt="Ringkas keuangan bulan ini">Ringkas keuangan bulan ini</button>
+        <button type="button" class="choice-pill" data-prompt="Kategori paling boros">Kategori paling boros</button>
+        <button type="button" class="choice-pill" data-prompt="Status budget & target">Status budget &amp; target</button>
+        <button type="button" class="choice-pill" data-prompt="Catat pengeluaran 25rb kopi di Cash" data-prefill="1">Catat pengeluaran...</button>
+      </div>
+
+      <div id="ai-messages" class="ai-messages"></div>
+    </div>
+
+    <form id="ai-composer" class="ai-composer" data-ajax="1">
+      <textarea id="ai-input" rows="1" placeholder="Tanya keuangan atau catat transaksi..."></textarea>
+      <button type="button" class="btn btn-sm btn-danger" id="ai-btn-stop" style="display:none;">Hentikan</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="ai-btn-send">Kirim</button>
+    </form>
+  </div>
+</div>
 
 <script src="/static/app.js?v={{ app_version }}"></script>
+<script src="/static/ai_chat.js?v={{ app_version }}"></script>
 <script src="/static/loading.js?v={{ app_version }}"></script>
 </body>
 </html>

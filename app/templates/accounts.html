@@ -5,28 +5,48 @@
 <div class="page-head">
   <div>
     <h1>Dompet</h1>
-    <p class="muted">
-      Total saldo {{ format_idr(total_balance) }} &middot;
-      saldo dihitung otomatis dari transaksi
-    </p>
+    <p class="muted">Saldo dihitung otomatis dari transaksi aktif</p>
   </div>
   <form method="post" action="/accounts/sync" class="inline-form">
     <button class="btn btn-sm btn-ghost" type="submit">Sinkronkan saldo</button>
   </form>
 </div>
 
+<div class="card wallet-summary-banner">
+  <div>
+    <span class="kpi-label"><i class="dot" style="background: var(--live)"></i> TOTAL SALDO</span>
+    <strong class="kpi-value">{{ format_idr(total_balance) }}</strong>
+  </div>
+  <div class="muted">
+    {{ accounts|rejectattr('archived')|list|length }} dompet aktif
+    {% set archived_len = accounts|selectattr('archived')|list|length %}
+    {% if archived_len %} · {{ archived_len }} diarsipkan{% endif %}
+  </div>
+</div>
+
 <section class="grid-2">
   <div class="stack">
     {% for account in accounts %}
       {% set detail = details.get(account.id) %}
+      {% set goal_name = goal_by_account_cid.get(account.client_id) if account.client_id else None %}
       <div class="card account-card {% if account.archived %}is-archived{% endif %}">
         <div class="account-head">
           <div>
-            <div class="cell-title">{{ account.name }}</div>
-            <div class="cell-sub">
-              {% if account.kind == 'cash' %}Tunai{% elif account.kind == 'bank' %}Bank{% else %}E-wallet{% endif %}
-              {% if account.archived %} &middot; diarsipkan{% endif %}
+            <div class="cell-title-wrap">
+              <span class="cell-title">{{ account.name }}</span>
+              <span class="badge">
+                {% if account.kind == 'cash' %}Tunai{% elif account.kind == 'bank' %}Bank{% else %}E-Wallet{% endif %}
+              </span>
+              {% if goal_name %}
+                <span class="badge-target" title="Tertambat ke target {{ goal_name }}">Dompet Target Tabungan</span>
+              {% endif %}
+              {% if account.archived %}
+                <span class="badge badge-off">Diarsipkan</span>
+              {% endif %}
             </div>
+            {% if goal_name %}
+              <div class="cell-sub">Target: {{ goal_name }}</div>
+            {% endif %}
           </div>
           <div class="account-balance num">{{ format_idr(balances.get(account.id, 0)) }}</div>
         </div>
@@ -58,7 +78,7 @@
               <select id="kind-{{ account.id }}" name="kind">
                 <option value="cash" {% if account.kind == 'cash' %}selected{% endif %}>Tunai</option>
                 <option value="bank" {% if account.kind == 'bank' %}selected{% endif %}>Bank</option>
-                <option value="ewallet" {% if account.kind == 'ewallet' %}selected{% endif %}>E-wallet</option>
+                <option value="ewallet" {% if account.kind == 'ewallet' %}selected{% endif %}>E-Wallet</option>
               </select>
             </div>
             <div class="field">
@@ -71,11 +91,13 @@
           </div>
         </form>
 
-        <form method="post" action="/accounts/{{ account.id }}/archive" class="inline-form">
-          <button class="btn btn-sm btn-ghost" type="submit">
-            {% if account.archived %}Aktifkan kembali{% else %}Arsipkan{% endif %}
-          </button>
-        </form>
+        <div class="row-actions">
+          <form method="post" action="/accounts/{{ account.id }}/archive" class="inline-form">
+            <button class="btn btn-sm btn-ghost" type="submit">
+              {% if account.archived %}Aktifkan kembali{% else %}Arsipkan{% endif %}
+            </button>
+          </form>
+        </div>
 
         {% set active_count = active_counts.get(account.id, 0) %}
         <details class="danger-zone">
@@ -111,8 +133,6 @@
     {% endfor %}
   </div>
 
-
-
   <div class="card">
     <div class="card-head">
       <div>
@@ -131,7 +151,7 @@
         <select id="new-kind" name="kind">
           <option value="cash">Tunai</option>
           <option value="bank">Bank</option>
-          <option value="ewallet">E-wallet</option>
+          <option value="ewallet">E-Wallet</option>
         </select>
       </div>
       <div class="field">

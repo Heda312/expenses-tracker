@@ -3,8 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f3efe6">
+  <meta name="color-scheme" content="light dark">
+  <meta id="meta-theme-color" name="theme-color" content="#f5f2eb">
+  <script>
+  (function () {
+    var mode = localStorage.getItem("catat_theme_mode") || "light";
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var dark = mode === "dark" || (mode === "system" && prefersDark);
+    if (dark) document.documentElement.setAttribute("data-theme", "dark");
+    var meta = document.getElementById("meta-theme-color");
+    if (meta) meta.content = dark ? "#131714" : "#f5f2eb";
+  })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ app_version }}">
   <title>Masuk · {{ app_name }}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ app_version }}">
@@ -16,7 +26,7 @@
       <span class="brand-mark">C</span>
       <div>
         <h1>Masuk</h1>
-        <p class="muted">Catat pengeluaran dari struk dan pesan.</p>
+        <p class="muted">Catat pengeluaran dari struk, web, dan asisten AI.</p>
       </div>
     </div>
 

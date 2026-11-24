@@ -19,7 +19,7 @@
     <div class="card-head">
       <div>
         <h2 class="card-title">Pemakaian</h2>
-        <p class="card-sub">Melewati batas akan ditandai merah</p>
+        <p class="card-sub">Melewati batas akan ditandai terakota</p>
       </div>
     </div>
 
@@ -28,11 +28,14 @@
         {% for item in progress %}
           <div class="budget-row">
             <div class="budget-head">
-              <span class="legend-name">{{ item.name }}</span>
+              <span class="legend-name">
+                <i class="dot" style="background: {{ item.color }}; margin-right: 6px;" data-accent-hex="{{ item.color }}"></i>{{ item.name }}
+              </span>
               <span class="num muted">{{ format_idr(item.spent) }} / {{ format_idr(item.amount) }}</span>
             </div>
             <div class="bar {% if item.over %}over{% endif %}">
-              <span style="width: {{ item.pct if item.pct < 100 else 100 }}%"></span>
+              <span style="width: {{ item.pct if item.pct < 100 else 100 }}%;{% if not item.over %} background: {{ item.color }};{% endif %}"
+                    {% if not item.over %}data-accent-hex="{{ item.color }}"{% endif %}></span>
             </div>
             <div class="budget-foot">
               <span class="cell-sub">

@@ -7,8 +7,12 @@
 document.addEventListener("DOMContentLoaded", function () {
   // Form loading state
   document.querySelectorAll("form").forEach(function (form) {
-    form.addEventListener("submit", function () {
-      if (form.classList.contains("is-submitting")) {
+    form.addEventListener("submit", function (event) {
+      if (
+        event.defaultPrevented ||
+        form.hasAttribute("data-ajax") ||
+        form.classList.contains("is-submitting")
+      ) {
         return;
       }
       form.classList.add("is-submitting");

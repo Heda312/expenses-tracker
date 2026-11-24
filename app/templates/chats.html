@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Riwayat Chat AI · {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Riwayat Chat AI</h1>
+    <p class="muted">Transkrip percakapan yang tersinkron dua-arah dengan aplikasi Android</p>
+  </div>
+  <div class="row-actions">
+    <button type="button" class="btn btn-primary btn-sm" id="chats-page-new">Chat baru</button>
+    <a class="btn btn-ghost btn-sm" href="/settings#ai-bot">Pengaturan Bot AI</a>
+  </div>
+</div>
+
+<section class="chats-layout">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Sesi Percakapan</h2>
+        <p class="card-sub">{{ sessions|length }} sesi aktif</p>
+      </div>
+    </div>
+
+    {% if sessions %}
+      <div class="stack" style="gap: 8px;" id="chats-session-list">
+        {% for s in sessions %}
+          <div class="chat-session-item {% if s.session_id == active_session_id %}active{% endif %}"
+               data-session-id="{{ s.session_id }}">
+            <a href="/chats?session={{ s.session_id }}" style="text-decoration:none; display:block;">
+              <strong class="list-title-text chat-session-title" data-session-title-id="{{ s.session_id }}" style="display:block;">
+                {{ s.preview }}
+              </strong>
+              <span class="cell-sub">{{ s.count }} pesan · {{ format_dt(s.updated_at) }}</span>
+            </a>
+            <div class="row-actions" style="margin-top: 6px;">
+              <button type="button" class="btn btn-sm btn-ghost chat-rename-btn" data-session-id="{{ s.session_id }}">Ubah nama</button>
+              <button type="button" class="btn btn-sm btn-ghost btn-danger chat-delete-btn" data-session-id="{{ s.session_id }}">Hapus</button>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <strong>Belum ada riwayat chat</strong>
+        Mulai percakapan lewat tombol Asisten AI di pojok kanan bawah atau dari HP.
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="chats-active-title">
+          {% if active_session_id %}Transkrip Sesi{% else %}Pilih Sesi{% endif %}
+        </h2>
+        <p class="card-sub">
+          {% if active_session_id %}ID: <code class="num-mono">{{ active_session_id[:12] }}</code>{% else %}Belum ada sesi dipilih{% endif %}
+        </p>
+      </div>
+      {% if active_session_id %}
+        <button type="button" class="btn btn-sm btn-primary" id="chats-continue-popup" data-session-id="{{ active_session_id }}">
+          Lanjutkan di Popup
+        </button>
+      {% endif %}
+    </div>
+
+    {% if messages %}
+      <div class="stack" style="gap: 12px;" id="chats-transcript">
+        {% for m in messages %}
+          <div class="ai-msg {{ 'user' if m.role == 'user' else 'assistant' }}">
+            <div class="ai-bubble">
+              {% if m.role == 'assistant' %}
+                <div class="ai-markdown chat-page-md" data-raw-content="{{ m.content }}">{{ m.content }}</div>
+              {% else %}
+                <div style="white-space: pre-wrap;">{{ m.content }}</div>
+              {% endif %}
+            </div>
+            <div class="ai-msg-meta">
+              <span>{{ 'Kamu' if m.role == 'user' else 'Asisten AI' }}</span>
+              <span>&middot;</span>
+              <span>{{ format_dt(m.created_at or m.updated_at) }}</span>
+              <button type="button" class="btn btn-sm btn-ghost chat-copy-btn" data-copy-text="{{ m.content }}" style="padding: 2px 8px;">Salin</button>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <strong>Belum ada pesan pada sesi ini</strong>
+        Pilih sesi di panel kiri atau klik Chat baru.
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

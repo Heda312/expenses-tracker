@@ -4,70 +4,167 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Dashboard</h1>
+    <div class="page-head-title-row">
+      <h1>Dashboard</h1>
+      <span id="live-sync-pill" class="live-pill"
+            title="{% if last_activity_at %}Aktivitas terakhir: {{ format_dt(last_activity_at) }}{% else %}Sinkronisasi aktif{% endif %}">
+        <span class="live-dot"></span>
+        <span id="live-sync-text">Live · Sinkronisasi aktif</span>
+      </span>
+    </div>
     <p class="muted">Ringkasan keuangan {{ period.label|lower }}</p>
   </div>
-  <a class="btn btn-ghost btn-sm" href="/transactions?{{ period_query }}">Lihat transaksi</a>
+  <div class="row-actions">
+    <button type="button" class="btn btn-sm" id="header-theme-toggle" onclick="catatToggleTheme()">Mode Gelap</button>
+    <a class="btn btn-ghost btn-sm" href="/transactions?{{ period_query }}">Lihat transaksi</a>
+  </div>
 </div>
 
 {% include "_period_filter.html" %}
 
-<section class="stats">
-  <div class="card stat">
-    <span class="stat-label"><i class="dot" style="background: var(--income)"></i> Pemasukan</span>
-    <strong class="stat-value num">{{ format_idr(summary.income) }}</strong>
-    <span class="stat-note">
-      {% if comparison and comparison.income_change_pct is not none %}
-        <span class="trend {% if comparison.income_change_pct > 0 %}good{% elif comparison.income_change_pct < 0 %}bad{% endif %}">
-          {% if comparison.income_change_pct > 0 %}+{% endif %}{{ comparison.income_change_pct }}%
-        </span>
-        dibanding {{ comparison.label|lower }}
-      {% else %}
-        {{ summary.income_count }} transaksi masuk
-      {% endif %}
-    </span>
+<!-- Baris KPI Atas — 3 Kolom Sejajar -->
+<section class="kpi-strip">
+  <div class="card kpi-card">
+    <span class="kpi-label"><i class="dot" style="background: var(--live)"></i> TOTAL SALDO</span>
+    <strong class="kpi-value">{{ format_idr(total_balance) }}</strong>
+    <div class="kpi-sub">
+      <span>Net <strong class="num {% if summary.net < 0 %}amount-expense{% else %}amount-income{% endif %}">{% if summary.net > 0 %}+{% endif %}{{ format_idr(summary.net) }}</strong></span>
+      <span>&middot;</span>
+      <span>Rata-rata <strong class="num">{% if avg_monthly_net > 0 %}+{% endif %}{{ format_idr_compact(avg_monthly_net) }}/bln</strong></span>
+    </div>
   </div>
 
-  <div class="card stat">
-    <span class="stat-label"><i class="dot" style="background: var(--expense)"></i> Pengeluaran</span>
-    <strong class="stat-value num">{{ format_idr(summary.expense) }}</strong>
-    <span class="stat-note">
+  <div class="card kpi-card">
+    <span class="kpi-label"><i class="dot" style="background: var(--alert)"></i> KELUAR BULAN INI</span>
+    <strong class="kpi-value is-alert">{{ format_idr(summary.expense) }}</strong>
+    <div class="kpi-sub">
       {% if comparison and comparison.expense_change_pct is not none %}
         <span class="trend {% if comparison.expense_change_pct > 0 %}bad{% elif comparison.expense_change_pct < 0 %}good{% endif %}">
-          {% if comparison.expense_change_pct > 0 %}+{% endif %}{{ comparison.expense_change_pct }}%
+          {% if comparison.expense_change_pct > 0 %}+{% endif %}{{ comparison.expense_change_pct }}% vs lalu
         </span>
-        dibanding {{ comparison.label|lower }}
-      {% else %}
-        {{ summary.expense_count }} transaksi keluar
       {% endif %}
-    </span>
+      <span>{{ summary.expense_count }} transaksi keluar</span>
+    </div>
   </div>
 
-  <div class="card stat">
-    <span class="stat-label"><i class="dot" style="background: var(--accent)"></i> Tabungan periode</span>
-    <strong class="stat-value num {% if summary.net < 0 %}neg{% endif %}">{{ format_idr(summary.net) }}</strong>
-    <span class="stat-note">
+  <div class="card kpi-card">
+    <span class="kpi-label"><i class="dot" style="background: var(--primary)"></i> MASUK &amp; TABUNGAN</span>
+    <strong class="kpi-value is-primary">{{ format_idr(summary.income) }}</strong>
+    <div class="kpi-sub">
       {% if summary.savings_rate is not none %}
-        Rasio tabungan <strong class="{% if summary.savings_rate < 0 %}amount-expense{% else %}amount-income{% endif %}">{{ summary.savings_rate }}%</strong>
+        <span>Rasio tabungan <strong class="num {% if summary.savings_rate < 0 %}amount-expense{% else %}amount-income{% endif %}">{{ summary.savings_rate }}%</strong></span>
       {% else %}
-        Belum ada pemasukan
+        <span>Rasio tabungan –</span>
       {% endif %}
-    </span>
-  </div>
-
-  <div class="card stat">
-    <span class="stat-label"><i class="dot" style="background: var(--accent-2)"></i> Total saldo</span>
-    <strong class="stat-value num">{{ format_idr(total_balance) }}</strong>
-    <span class="stat-note">{{ balances|length }} dompet aktif · saldo saat ini</span>
+      <span>&middot;</span>
+      <span>Selisih <strong class="num {% if summary.net < 0 %}amount-expense{% else %}amount-income{% endif %}">{% if summary.net > 0 %}+{% endif %}{{ format_idr_compact(summary.net) }}</strong></span>
+    </div>
   </div>
 </section>
 
-<div class="dashboard-masonry">
-  <section class="dashboard-cards">
+<!-- Baris Utama Grid 12-Kolom (8 : 4) -->
+<section class="dash-main-grid">
+  <div class="card area-chart-card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Tren Pengeluaran</h2>
+        <p class="card-sub" id="area-chart-subtitle">{{ chart_modes.daily.summary }}</p>
+      </div>
+      <div class="chart-mode-tabs" role="tablist" aria-label="Mode grafik tren">
+        <button type="button" class="chart-mode-btn active" data-chart-mode="daily">Harian 14h</button>
+        <button type="button" class="chart-mode-btn" data-chart-mode="cumulative">Kumulatif</button>
+        <button type="button" class="chart-mode-btn" data-chart-mode="six_months">6 Bulan</button>
+      </div>
+    </div>
+
+    <div id="area-chart-tooltip" class="area-chart-tooltip num">
+      <span>Arahkan kursor atau sentuh grafik untuk detail harian.</span>
+    </div>
+
+    <div class="area-chart-stage">
+      <svg id="smooth-area-svg" class="area-chart-svg" viewBox="0 0 640 220" role="img" aria-label="Grafik tren pengeluaran"></svg>
+    </div>
+
+    <div class="area-chart-foot">
+      <div class="legend">
+        <span><i class="legend-line"></i> <span id="chart-legend-primary">{{ chart_modes.daily.title_primary }}</span></span>
+        <span><i class="legend-line dashed"></i> <span id="chart-legend-comp">{{ chart_modes.daily.title_comp }}</span></span>
+      </div>
+      <span class="num">{{ period.label }}</span>
+    </div>
+
+    <script id="dash-chart-data" type="application/json">{{ chart_modes | tojson }}</script>
+  </div>
+
+  <div class="card alerts-panel">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Peringatan</h2>
+        <p class="card-sub">Pantauan {{ period_label(ref_month) }}</p>
+      </div>
+    </div>
+
+    <div class="alerts-list">
+      {% for item in alerts %}
+        <div class="alert-item tone-{{ item.tone }}">
+          <strong class="alert-item-title">{{ item.title }}</strong>
+          <p class="alert-item-text">{{ item.text }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Baris Bawah Dashboard -->
+<section class="dash-lower-grid">
+  <div class="dash-col">
+    <!-- Kategori pengeluaran (Donut) -->
     <div class="card">
       <div class="card-head">
         <div>
-          <h2 class="card-title">Budget</h2>
+          <h2 class="card-title">Kategori pengeluaran</h2>
+          <p class="card-sub">Porsi dari total pengeluaran {{ period.label|lower }}</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="/categories">Kelola</a>
+      </div>
+
+      {% if categories %}
+        <div class="donut-wrap">
+          <svg class="donut" viewBox="0 0 100 100" role="img" aria-label="Komposisi pengeluaran">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="var(--border)" stroke-width="13"/>
+            {% for segment in donut %}
+              <circle cx="50" cy="50" r="40" fill="none"
+                      stroke="{{ segment.color }}"
+                      data-accent-hex="{{ segment.color }}" data-accent-prop="stroke"
+                      stroke-width="13"
+                      stroke-dasharray="{{ segment.dash }}" stroke-dashoffset="{{ segment.offset }}"
+                      transform="rotate(-90 50 50)"/>
+            {% endfor %}
+          </svg>
+          <div class="donut-legend">
+            {% for item in categories %}
+              <div class="legend-item">
+                <i class="dot" style="background: {{ item.color }}" data-accent-hex="{{ item.color }}"></i>
+                <span class="legend-name">{{ item.name }}</span>
+                <span class="legend-value num">{{ format_idr(item.total) }}</span>
+                <span class="legend-pct num">{{ item.pct }}%</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <div class="empty">
+          <strong>Belum ada pengeluaran</strong>
+          Kategori akan muncul setelah ada transaksi pada periode ini.
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Budget bulan berjalan -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Budget bulan berjalan</h2>
           <p class="card-sub">
             {% if budget.has_budget %}
               {{ budget.reference_label }} · {{ budget.rows|length }} kategori
@@ -95,23 +192,26 @@
           </div>
         </div>
 
-        <div class="bar {% if budget.pct and budget.pct > 100 %}over{% endif %}" style="margin: 12px 0 18px">
+        <div class="bar {% if budget.pct and budget.pct > 100 %}over{% endif %}" style="margin: 12px 0 16px">
           <span style="width: {{ budget.pct if budget.pct and budget.pct < 100 else 100 }}%"></span>
         </div>
 
-        <div class="stack">
+        <div class="stack" style="gap: 12px;">
           {% for item in budget.rows %}
             <div class="budget-row">
               <div class="budget-head">
-                <span class="legend-name">{{ item.name }}</span>
+                <span class="legend-name">
+                  <i class="dot" style="background: {{ item.color }}; margin-right: 6px;" data-accent-hex="{{ item.color }}"></i>{{ item.name }}
+                </span>
                 <span class="num muted">{{ format_idr(item.spent) }} / {{ format_idr(item.amount) }}</span>
               </div>
               <div class="bar {% if item.over %}over{% endif %}">
-                <span style="width: {{ item.pct if item.pct < 100 else 100 }}%"></span>
+                <span style="width: {{ item.pct if item.pct < 100 else 100 }}%;{% if not item.over %} background: {{ item.color }};{% endif %}"
+                      {% if not item.over %}data-accent-hex="{{ item.color }}"{% endif %}></span>
               </div>
               <div class="budget-foot">
-                <span class="hint">{{ item.pct }}% terpakai</span>
-                <span class="hint {% if item.over %}amount-expense{% endif %}">
+                <span class="hint" style="margin:0">{{ item.pct }}% terpakai</span>
+                <span class="hint {% if item.over %}amount-expense{% endif %}" style="margin:0">
                   {% if item.over %}Lewat {{ format_idr(-item.remaining) }}{% else %}Sisa {{ format_idr(item.remaining) }}{% endif %}
                 </span>
               </div>
@@ -126,210 +226,149 @@
       {% endif %}
     </div>
 
+    <!-- Dompet -->
     <div class="card">
       <div class="card-head">
         <div>
-          <h2 class="card-title">Ringkasan Periode</h2>
+          <h2 class="card-title">Dompet</h2>
+          <p class="card-sub">{{ balances|length }} dompet aktif · total {{ format_idr(total_balance) }}</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="/accounts">Kelola</a>
+      </div>
+
+      {% if balances %}
+        <div class="list">
+          {% for w in balances %}
+            <div class="list-row">
+              <div class="list-main">
+                <span class="list-title">
+                  <span class="list-title-text">{{ w.name }}</span>
+                  <span class="badge">{{ 'Tunai' if w.kind == 'cash' else ('Bank' if w.kind == 'bank' else 'E-Wallet') }}</span>
+                </span>
+                <span class="list-sub">{{ w.transaction_count }} transaksi</span>
+              </div>
+              <div class="list-right">
+                <strong class="num {% if w.balance < 0 %}amount-expense{% endif %}">{{ format_idr(w.balance) }}</strong>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty">
+          <strong>Belum ada dompet aktif</strong>
+          Tambahkan dompet untuk mulai mencatat saldo.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="dash-col">
+    <!-- Tabungan & Teaser Target -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Tabungan &amp; Target</h2>
+          <p class="card-sub">
+            {% if goals_teaser.count %}
+              {{ goals_teaser.count }} target aktif · terkumpul {{ format_idr(goals_teaser.total_saved) }} ({{ goals_teaser.total_pct }}%)
+            {% else %}
+              Belum ada target tabungan aktif
+            {% endif %}
+          </p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="/goals">Kelola target</a>
+      </div>
+
+      {% if goals_teaser.goals %}
+        <div class="stack" style="gap: 12px;">
+          {% for g in goals_teaser.goals %}
+            <div class="budget-row">
+              <div class="budget-head">
+                <span class="legend-name">
+                  <i class="dot" style="background: {{ g.color }}; margin-right: 6px;" data-accent-hex="{{ g.color }}"></i>{{ g.name }}
+                </span>
+                <span class="num muted">{{ format_idr(g.saved) }} / {{ format_idr(g.target_amount) }}</span>
+              </div>
+              <div class="bar">
+                <span style="width: {{ g.bar_pct }}%; background: {{ g.color }};" data-accent-hex="{{ g.color }}"></span>
+              </div>
+              <div class="budget-foot">
+                <span class="hint" style="margin:0">{{ g.pct }}% tercapai</span>
+                <span class="hint" style="margin:0">
+                  {% if g.completed %}Target tercapai{% else %}Kurang {{ format_idr(g.remaining) }}{% endif %}
+                </span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty">
+          <strong>Belum ada target tabungan</strong>
+          Buat target di halaman Target untuk memantau progres tabungan.
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Statistik bulan (grid 2x3) -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Statistik bulan</h2>
           <p class="card-sub">Angka kunci {{ period.label|lower }}</p>
         </div>
       </div>
-      <div class="stack period-rows">
-        <div class="list-row">
-          <span class="list-title">Savings rate</span>
-          <strong class="num {% if summary.savings_rate is not none and summary.savings_rate < 0 %}neg{% endif %}">
+      <div class="stats-grid-2x3">
+        <div class="mini-stat">
+          <span class="mini-stat-label">Rasio tabungan</span>
+          <strong class="mini-stat-val num {% if summary.savings_rate is not none and summary.savings_rate < 0 %}amount-expense{% endif %}">
             {% if summary.savings_rate is not none %}{{ summary.savings_rate }}%{% else %}–{% endif %}
           </strong>
+          <span class="mini-stat-sub">Dari pemasukan</span>
         </div>
-        <div class="list-row">
-          <span class="list-title">Aman dibelanjakan / hari</span>
-          <div class="list-right">
-            {% if summary.safe_per_day is not none %}
-              <strong class="num">{{ format_idr(summary.safe_per_day) }}</strong>
-              <span class="hint">sisa {{ summary.remaining_days }} hari</span>
-            {% else %}
-              <strong class="num muted">–</strong>
-            {% endif %}
-          </div>
+
+        <div class="mini-stat">
+          <span class="mini-stat-label">Aman / hari</span>
+          <strong class="mini-stat-val num">
+            {% if summary.safe_per_day is not none %}{{ format_idr(summary.safe_per_day) }}{% else %}–{% endif %}
+          </strong>
+          <span class="mini-stat-sub">
+            {% if summary.safe_per_day is not none %}Sisa {{ summary.remaining_days }} hari{% else %}Sesuai surplus{% endif %}
+          </span>
         </div>
-        <div class="list-row">
-          <span class="list-title">Rata-rata pengeluaran harian</span>
-          <div class="list-right">
-            <strong class="num">{{ format_idr(summary.daily_average) }}</strong>
-            {% if summary.projected_expense %}
-              <span class="hint">proyeksi {{ format_idr_compact(summary.projected_expense) }}</span>
-            {% endif %}
-          </div>
+
+        <div class="mini-stat">
+          <span class="mini-stat-label">Rata-rata harian</span>
+          <strong class="mini-stat-val num">{{ format_idr(summary.daily_average) }}</strong>
+          <span class="mini-stat-sub">
+            {% if summary.projected_expense %}Proyeksi {{ format_idr_compact(summary.projected_expense) }}{% else %}Per hari berjalan{% endif %}
+          </span>
         </div>
-        {% if summary.biggest %}
-        <div class="list-row">
-          <span class="list-title">Transaksi terbesar</span>
-          <div class="list-right">
-            <strong class="num">{{ format_idr(summary.biggest.amount) }}</strong>
-            <span class="hint">{{ summary.biggest.label }} · {{ format_date(summary.biggest.occurred_at) }}</span>
-          </div>
+
+        <div class="mini-stat">
+          <span class="mini-stat-label">Transaksi terbesar</span>
+          <strong class="mini-stat-val num">
+            {% if summary.biggest %}{{ format_idr(summary.biggest.amount) }}{% else %}–{% endif %}
+          </strong>
+          <span class="mini-stat-sub">
+            {% if summary.biggest %}{{ summary.biggest.label }}{% else %}Belum ada pengeluaran{% endif %}
+          </span>
         </div>
-        {% endif %}
-        <div class="list-row">
-          <span class="list-title">Total transaksi</span>
-          <strong class="num">{{ summary.count }} transaksi</strong>
+
+        <div class="mini-stat">
+          <span class="mini-stat-label">Total transaksi</span>
+          <strong class="mini-stat-val num">{{ summary.count }}</strong>
+          <span class="mini-stat-sub">{{ summary.income_count }} masuk · {{ summary.expense_count }} keluar</span>
         </div>
-        <div class="list-row">
-          <span class="list-title">Hari aktif</span>
-          <strong class="num">{{ summary.active_days }} dari {{ summary.calendar_days }} hari</strong>
+
+        <div class="mini-stat">
+          <span class="mini-stat-label">Hari aktif</span>
+          <strong class="mini-stat-val num">{{ summary.active_days }} / {{ summary.calendar_days }}</strong>
+          <span class="mini-stat-sub">Hari tercatat</span>
         </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Perbandingan periode</h2>
-          <p class="card-sub">{% if comparison %}Dibanding {{ comparison.label|lower }}{% else %}Belum ada periode pembanding{% endif %}</p>
-        </div>
-      </div>
-
-      {% if comparison %}
-        <div class="stack">
-          <div class="list-row">
-            <span class="list-title">Pemasukan</span>
-            <div class="list-right">
-              <strong class="num">{{ format_idr(summary.income) }}</strong>
-              {% if comparison.income_change_pct is not none %}
-                <span class="trend {% if comparison.income_change_pct > 0 %}good{% elif comparison.income_change_pct < 0 %}bad{% endif %}">
-                  {% if comparison.income_change_pct > 0 %}+{% endif %}{{ comparison.income_change_pct }}%
-                </span>
-              {% endif %}
-            </div>
-          </div>
-          <div class="list-row">
-            <span class="list-title">Pengeluaran</span>
-            <div class="list-right">
-              <strong class="num">{{ format_idr(summary.expense) }}</strong>
-              {% if comparison.expense_change_pct is not none %}
-                <span class="trend {% if comparison.expense_change_pct > 0 %}bad{% elif comparison.expense_change_pct < 0 %}good{% endif %}">
-                  {% if comparison.expense_change_pct > 0 %}+{% endif %}{{ comparison.expense_change_pct }}%
-                </span>
-              {% endif %}
-            </div>
-          </div>
-          <div class="list-row">
-            <span class="list-title">Selisih</span>
-            <div class="list-right">
-              <strong class="num {% if summary.net < 0 %}neg{% endif %}">{{ format_idr(summary.net) }}</strong>
-              <span class="trend {% if comparison.net_change > 0 %}good{% elif comparison.net_change < 0 %}bad{% endif %}">
-                {% if comparison.net_change > 0 %}+{% endif %}{{ format_idr(comparison.net_change) }}
-              </span>
-            </div>
-          </div>
-        </div>
-        <p class="hint">Periode sebelumnya: masuk {{ format_idr(comparison.income) }}, keluar {{ format_idr(comparison.expense) }}.</p>
-      {% else %}
-        <div class="empty">
-          <strong>Tidak ada pembanding</strong>
-          Pilih periode minggu, bulan, tahun, atau rentang tertentu.
-        </div>
-      {% endif %}
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Insight</h2>
-          <p class="card-sub">Analisis otomatis {{ period.label|lower }}</p>
-        </div>
-      </div>
-
-      {% if insights %}
-        <div class="stack insight-list">
-          {% for item in insights %}
-            <div class="insight-item tone-{{ item.tone }}">
-              <span class="insight-icon">{{ item.icon }}</span>
-              <div>
-                <strong class="insight-title">{{ item.title }}</strong>
-                <p class="insight-text">{{ item.text }}</p>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="empty"><strong>Belum ada insight</strong></div>
-      {% endif %}
-    </div>
-  </section>
-
-  <section class="dashboard-cards">
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Uang keluar per kategori</h2>
-          <p class="card-sub">Porsi dari total pengeluaran {{ period.label|lower }}</p>
-        </div>
-      </div>
-
-      {% if categories %}
-        <div class="donut-wrap">
-          <svg class="donut" viewBox="0 0 100 100" role="img" aria-label="Komposisi pengeluaran">
-            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(63,82,58,0.12)" stroke-width="13"/>
-            {% for segment in donut %}
-              <circle cx="50" cy="50" r="40" fill="none"
-                      stroke="{{ segment.color }}" stroke-width="13"
-                      stroke-dasharray="{{ segment.dash }}" stroke-dashoffset="{{ segment.offset }}"
-                      transform="rotate(-90 50 50)"/>
-            {% endfor %}
-          </svg>
-          <div class="donut-legend">
-            {% for item in categories %}
-              <div class="legend-item">
-                <i class="dot" style="background: {{ item.color }}"></i>
-                <span class="legend-name">{{ item.name }}</span>
-                <span class="legend-value num">{{ format_idr(item.total) }}</span>
-                <span class="legend-pct num">{{ item.pct }}%</span>
-              </div>
-            {% endfor %}
-          </div>
-        </div>
-      {% else %}
-        <div class="empty">
-          <strong>Belum ada pengeluaran</strong>
-          Kategori akan muncul setelah ada transaksi pada periode ini.
-        </div>
-      {% endif %}
-    </div>
-  </section>
-
-  <section class="dashboard-cards-wide">
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Arus kas 6 bulan</h2>
-          <p class="card-sub">Perbandingan pemasukan dan pengeluaran</p>
-        </div>
-        <div class="legend">
-          <span><i class="dot" style="background: var(--income)"></i> Masuk</span>
-          <span><i class="dot" style="background: var(--expense)"></i> Keluar</span>
-        </div>
-      </div>
-
-      {% if cashflow_has_data %}
-        <div class="chart">
-          {% for month in cashflow %}
-            <div class="chart-col" title="{{ month.label }} · masuk {{ format_idr(month.income) }} · keluar {{ format_idr(month.expense) }}">
-              <div class="chart-bars">
-                <div class="chart-bar income" style="height: {{ month.income_pct }}%"></div>
-                <div class="chart-bar expense" style="height: {{ month.expense_pct }}%"></div>
-              </div>
-              <span class="chart-label">{{ month.label.split(' ')[0] }}</span>
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="empty">
-          <strong>Belum ada data</strong>
-          Kirim foto struk ke bot atau tambah transaksi manual.
-        </div>
-      {% endif %}
-    </div>
-
+    <!-- Transaksi terakhir -->
     <div class="card">
       <div class="card-head">
         <div>
@@ -342,9 +381,13 @@
       {% if recent %}
         <div class="list">
           {% for item in recent %}
+            {% set src_badge = source_badge(item.source) %}
             <div class="list-row">
               <div class="list-main">
-                <span class="list-title">{{ item.merchant or item.note or (item.category.name if item.category else 'Transaksi') }}</span>
+                <span class="list-title">
+                  <span class="list-title-text">{{ item.merchant or item.note or (item.category.name if item.category else 'Transaksi') }}</span>
+                  {% if src_badge %}<span class="badge-source">{{ src_badge }}</span>{% endif %}
+                </span>
                 <span class="list-sub">{{ item.category.name if item.category else 'Tanpa kategori' }} · {{ format_dt(item.occurred_at) }}</span>
               </div>
               <div class="list-right">
@@ -359,10 +402,10 @@
       {% else %}
         <div class="empty">
           <strong>Belum ada transaksi</strong>
-          Kirim foto struk ke Telegram atau tambah transaksi manual.
+          Kirim foto struk, catat via asisten AI, atau tambah transaksi manual.
         </div>
       {% endif %}
     </div>
-  </section>
-</div>
+  </div>
+</section>
 {% endblock %}

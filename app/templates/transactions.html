@@ -61,9 +61,9 @@
       <button class="btn btn-icon btn-ghost" type="button" onclick="closeUploadPreview()" aria-label="Tutup">&times;</button>
     </div>
     <!-- Loading overlay (disembunyikan default; app.js mengubah ke flex saat OCR) -->
-    <div id="upload-loading" style="display:none;position:absolute;inset:0;background:rgba(38,51,31,0.35);backdrop-filter:blur(3px);align-items:center;justify-content:center;z-index:10">
-      <div style="color:white;font-size:16px;text-align:center">
-        <span class="loading" style="width:40px;height:40px;border-width:4px;margin:0 auto 10px;display:block"></span>
+    <div id="upload-loading" style="display:none;position:absolute;inset:0;background:var(--scrim);align-items:center;justify-content:center;z-index:10">
+      <div style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:18px 24px;font-size:15px;text-align:center">
+        <span class="loading" style="width:36px;height:36px;border-width:3px;margin:0 auto 10px;display:block"></span>
         Memindai struk...
       </div>
     </div>
@@ -183,7 +183,11 @@
                 {% if item.status == 'pending' %}<span class="badge badge-pending">Menunggu</span>{% endif %}
               </td>
               <td>
-                <div class="cell-title">{{ item.merchant or '-' }}</div>
+                {% set src_badge = source_badge(item.source) %}
+                <div class="cell-title-wrap">
+                  <span class="cell-title">{{ item.merchant or '-' }}</span>
+                  {% if src_badge %}<span class="badge-source">{{ src_badge }}</span>{% endif %}
+                </div>
                 <div class="cell-sub">
                   {{ item.category.name if item.category else 'Tanpa kategori' }}
                   {% if item.kind == 'transfer' and item.to_account %}
@@ -327,7 +331,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
-  color: var(--text-primary);
+  color: var(--text);
   font-size: 0.875rem;
   cursor: pointer;
   transition: border-color 0.2s;
