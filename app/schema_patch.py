@@ -25,6 +25,7 @@ COLUMNS = (
     ("budgets", "client_id", "VARCHAR(36)"),
     ("budgets", "updated_at", "DATETIME"),
     ("transactions", "client_id", "VARCHAR(36)"),  # updated_at & deleted_at sudah ada
+    ("goals", "account_local_id", "VARCHAR(36)"),  # penambat dompet target (spec B.0)
 )
 
 

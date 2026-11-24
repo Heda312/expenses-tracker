@@ -74,6 +74,7 @@ def upgrade() -> None:
         "CREATE TABLE IF NOT EXISTS goals ("
         " id INTEGER PRIMARY KEY, local_id VARCHAR(36) NOT NULL UNIQUE, name VARCHAR(120) NOT NULL,"
         " target_amount INTEGER NOT NULL DEFAULT 0, color VARCHAR(9), deadline VARCHAR(10),"
+        " account_local_id VARCHAR(36),"
         " created_at VARCHAR(40), updated_at VARCHAR(40), deleted INTEGER NOT NULL DEFAULT 0)")
     conn.exec_driver_sql(
         "CREATE TABLE IF NOT EXISTS goal_deposits ("

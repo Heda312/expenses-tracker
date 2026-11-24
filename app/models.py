@@ -195,6 +195,7 @@ class Goal(Base):
     target_amount: Mapped[int] = mapped_column(Integer, default=0)
     color: Mapped[str | None] = mapped_column(String(9), nullable=True)
     deadline: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    account_local_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     updated_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     deleted: Mapped[int] = mapped_column(Integer, default=0)

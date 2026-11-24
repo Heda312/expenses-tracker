@@ -288,6 +288,7 @@ class DepositPayload(BaseModel):
 class GoalPayload(BaseModel):
     local_id: str; name: str; target_amount: int
     color: str | None = None; deadline: str | None = None
+    account_local_id: str | None = None          # dompet target (B.0) — WAJIB disimpan & di-echo
     updated_at: str; deleted: bool = False
     deposits: List[DepositPayload] = []
 
@@ -297,6 +298,7 @@ def _goal_json(db: Session, goal: Goal) -> dict:
     return {
         "id": goal.id, "local_id": goal.local_id, "name": goal.name,
         "target_amount": goal.target_amount, "color": goal.color, "deadline": goal.deadline,
+        "account_local_id": goal.account_local_id,
         "created_at": goal.created_at, "updated_at": goal.updated_at,
         "deleted": bool(goal.deleted),
         "deposits": [{"id": d.id, "local_id": d.local_id, "amount": d.amount,
@@ -338,6 +340,7 @@ def goals_create(payload: GoalPayload, db: Session = Depends(get_db),
     goal.target_amount = int(payload.target_amount)
     goal.color = payload.color
     goal.deadline = payload.deadline
+    goal.account_local_id = payload.account_local_id      # tautkan dompet target (B.0)
     goal.updated_at = payload.updated_at                  # VERBATIM, jangan timpa utcnow()
     goal.deleted = 1 if payload.deleted else 0
     db.flush()
@@ -356,6 +359,7 @@ def goals_update(goal_id: int, payload: GoalPayload, db: Session = Depends(get_d
     goal.target_amount = int(payload.target_amount)
     goal.color = payload.color
     goal.deadline = payload.deadline
+    goal.account_local_id = payload.account_local_id
     goal.updated_at = payload.updated_at                  # VERBATIM
     goal.deleted = 1 if payload.deleted else 0
     _replace_deposits(db, goal, payload.deposits)
