@@ -15,6 +15,35 @@ from app.services.dates import (
 )
 from app.services.money import format_idr, format_idr_compact
 
+CATEGORY_PALETTE = [
+    "#3e7a4e",  # sage deep
+    "#6f9a6b",  # sage
+    "#a3a857",  # olive
+    "#c99a3f",  # amber
+    "#c26a4a",  # terracotta
+    "#b76e79",  # rose
+    "#8a6a8f",  # plum
+    "#6a7fa3",  # slate blue
+    "#4f8a8b",  # teal
+    "#2f6b45",  # pine
+    "#7d8f69",  # moss
+    "#c9b48a",  # sand
+]
+
+
+def source_badge(source: str | None) -> str | None:
+    """Label ringkas asal transaksi untuk pill Complementary Mix."""
+    src = (source or "").strip().lower()
+    if src == "ai":
+        return "AI"
+    if src == "web":
+        return "Web"
+    if src in ("bot", "telegram", "hermes"):
+        return "Bot"
+    if src in ("import", "web_import", "hermes_import"):
+        return "Import"
+    return None
+
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 
 templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
@@ -55,4 +84,6 @@ templates.env.globals.update(
     now_local=now_local,
     month_labels=MONTH_LABELS,
     flash_messages=FLASH_MESSAGES,
+    source_badge=source_badge,
+    CATEGORY_PALETTE=CATEGORY_PALETTE,
 )

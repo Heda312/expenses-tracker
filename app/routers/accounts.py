@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Account
+from app.models import Account, Goal
 from app.schemas import AccountInput
 from app.security import check_origin, require_user
 from app.services import cleanup, wallet
@@ -37,6 +37,11 @@ def accounts_page(
         account.id: cleanup.count_active_account_transactions(db, account.id)
         for account in accounts
     }
+    goal_by_account_cid = {
+        g.account_local_id: g.name
+        for g in db.scalars(select(Goal).where(Goal.deleted == 0)).all()
+        if g.account_local_id
+    }
 
     return templates.TemplateResponse(
         request,
@@ -47,6 +52,7 @@ def accounts_page(
             "balances": {key: value["balance"] for key, value in balances.items()},
             "details": details,
             "active_counts": active_counts,
+            "goal_by_account_cid": goal_by_account_cid,
             "total_balance": sum(item["balance"] for item in snapshot if not item["archived"]),
         },
     )

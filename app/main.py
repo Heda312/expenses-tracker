@@ -18,12 +18,14 @@ from app.config import settings
 from app.db import SessionLocal
 from app.routers import (
     accounts,
+    ai_chat,
     api,
     auth,
     budgets,
     categories,
     dashboard,
     export,
+    goals,
     ocr,
     settings_page,
     sync,
@@ -136,12 +138,12 @@ ERROR_PAGE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Terjadi Kesalahan</title>
 <style>
-  body {{ font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0;
+  body {{ font-family: "Inter", system-ui, sans-serif; background:#f5f2eb; color:#1c241e;
          display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }}
-  .card {{ background:#1e293b; padding:40px; border-radius:16px; max-width:460px; text-align:center; }}
+  .card {{ background:#fdfbf7; border:1px solid #e2ddd2; padding:40px; border-radius:16px; max-width:460px; text-align:center; }}
   h1 {{ font-size:20px; margin:0 0 12px; }}
-  p {{ color:#94a3b8; line-height:1.6; margin:0 0 24px; }}
-  a {{ color:#38bdf8; text-decoration:none; font-weight:600; }}
+  p {{ color:#5c665e; line-height:1.6; margin:0 0 24px; }}
+  a {{ color:#1b4d3e; text-decoration:none; font-weight:600; }}
 </style>
 </head>
 <body>
@@ -212,6 +214,8 @@ app.include_router(transactions.router)
 app.include_router(accounts.router)
 app.include_router(categories.router)
 app.include_router(budgets.router)
+app.include_router(goals.router)
+app.include_router(ai_chat.router)
 app.include_router(export.router)
 app.include_router(ocr.router)
 app.include_router(settings_page.router)
