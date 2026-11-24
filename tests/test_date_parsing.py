@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from datetime import date
-from app.services.dates import parse_date, to_local_datetime
+from app.services.dates import parse_date, to_local, to_local_datetime
 
 def test_date_parsing():
     base = date(2026, 10, 31)
@@ -31,7 +31,9 @@ def test_date_parsing():
     parsed = parse_date("kemarin", base)
     dt = to_local_datetime(parsed)
     print(f"kemarin -> {parsed} -> {dt}")
-    assert dt.date() == date(2026, 10, 30)  # Should be yesterday
+    # dt UTC naive -> bandingkan tanggal_LOKAL; kalau pakai .date() mentah,
+    # test ini pecar antara 00.00-07.00 WIB (tanggal UTC masih kemarin).
+    assert to_local(dt).date() == date(2026, 10, 30)  # Should be yesterday
     
     print("All date tests passed")
 
