@@ -3,6 +3,71 @@
 (function () {
   "use strict";
 
+  function activeLang() {
+    return document.documentElement.dataset.lang === "en" ? "en" : "id";
+  }
+
+  function isEn() {
+    return activeLang() === "en";
+  }
+
+  /* -------------------------------------------- Multi-Mata Uang (8 Mata Uang) */
+  var CURRENCY_SPECS = {
+    IDR: { code: "IDR", symbol: "Rp", decimals: 0, thousandsSep: ".", decimalSep: ",", spaceAfterSymbol: true },
+    USD: { code: "USD", symbol: "$", decimals: 2, thousandsSep: ",", decimalSep: ".", spaceAfterSymbol: false },
+    SGD: { code: "SGD", symbol: "S$", decimals: 2, thousandsSep: ",", decimalSep: ".", spaceAfterSymbol: false },
+    MYR: { code: "MYR", symbol: "RM", decimals: 2, thousandsSep: ",", decimalSep: ".", spaceAfterSymbol: true },
+    EUR: { code: "EUR", symbol: "€", decimals: 2, thousandsSep: ".", decimalSep: ",", spaceAfterSymbol: false },
+    GBP: { code: "GBP", symbol: "£", decimals: 2, thousandsSep: ",", decimalSep: ".", spaceAfterSymbol: false },
+    JPY: { code: "JPY", symbol: "¥", decimals: 0, thousandsSep: ",", decimalSep: ".", spaceAfterSymbol: false },
+    AUD: { code: "AUD", symbol: "A$", decimals: 2, thousandsSep: ",", decimalSep: ".", spaceAfterSymbol: false }
+  };
+
+  function getCurrencySpec(code) {
+    var cfg = window.CATAT_CONFIG || {};
+    var target = String(code || document.documentElement.dataset.currency || cfg.currency || "IDR").toUpperCase();
+    return CURRENCY_SPECS[target] || CURRENCY_SPECS.IDR;
+  }
+
+  window.catatFormatCurrency = function (val, opts) {
+    opts = opts || {};
+    var spec = getCurrencySpec(opts.code);
+    if (opts.isHidden) return spec.symbol + " ••••••";
+    var n = Math.round(Number(val) || 0);
+    var sign = n < 0 ? "-" : "";
+    var intPart = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, spec.thousandsSep);
+    var numStr = spec.decimals > 0 ? intPart + spec.decimalSep + "0".repeat(spec.decimals) : intPart;
+    var spacer = spec.spaceAfterSymbol ? " " : "";
+    return sign + spec.symbol + spacer + numStr;
+  };
+
+  window.catatFormatCurrencyCompact = function (val, opts) {
+    opts = opts || {};
+    var spec = getCurrencySpec(opts.code);
+    if (opts.isHidden) return spec.symbol + " •••";
+    var lang = opts.lang || activeLang();
+    var n = Math.round(Number(val) || 0);
+    var abs = Math.abs(n);
+    var sign = n < 0 ? "-" : "";
+    var body;
+    if (lang === "id" && spec.code === "IDR") {
+      if (abs >= 1000000000) body = trim3Decimals(abs / 1000000000) + " M";
+      else if (abs >= 1000000) body = trim3Decimals(abs / 1000000) + " jt";
+      else if (abs >= 1000) body = Math.round(abs / 1000) + " rb";
+      else body = String(abs);
+    } else {
+      var trimEn = function (v, dec) {
+        var s = v.toFixed(dec);
+        return s.indexOf(".") !== -1 ? s.replace(/0+$/, "").replace(/\.$/, "") : s;
+      };
+      if (abs >= 1000000000) body = trimEn(abs / 1000000000, 2) + "B";
+      else if (abs >= 1000000) body = trimEn(abs / 1000000, 2) + "M";
+      else if (abs >= 1000) body = trimEn(abs / 1000, 1) + "K";
+      else body = String(abs);
+    }
+    return body === "0" ? "0" : sign + body;
+  };
+
   /* --------------------------------------------------------------- Tema */
   var THEME_KEY = "catat_theme_mode";
 
@@ -84,7 +149,9 @@
     document.querySelectorAll("[data-theme-choice]").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.themeChoice === mode);
     });
-    var label = isDark ? "Mode Terang" : "Mode Gelap";
+    var label = isEn()
+      ? (isDark ? "Light Mode" : "Dark Mode")
+      : (isDark ? "Mode Terang" : "Mode Gelap");
     var sideBtn = document.getElementById("sidebar-theme-toggle");
     var headBtn = document.getElementById("header-theme-toggle");
     if (sideBtn) sideBtn.textContent = label;
@@ -129,6 +196,24 @@
   }
 
   /* ----------------------------------------------------- Alert & Confirm */
+  function renderSpriteIcon(container, iconName, size) {
+    var svgNS = "http://www.w3.org/2000/svg";
+    var xlinkNS = "http://www.w3.org/1999/xlink";
+    var svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "ui-icon");
+    svg.setAttribute("width", String(size || 20));
+    svg.setAttribute("height", String(size || 20));
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    var use = document.createElementNS(svgNS, "use");
+    var href = "/static/icons.svg#icon-" + iconName;
+    use.setAttribute("href", href);
+    use.setAttributeNS(xlinkNS, "xlink:href", href);
+    svg.appendChild(use);
+    container.textContent = "";
+    container.appendChild(svg);
+  }
+
   window.showAlert = function (message, type) {
     var modal = document.getElementById("alert-modal");
     var icon = document.getElementById("alert-icon");
@@ -136,13 +221,14 @@
     var msg = document.getElementById("alert-message");
     if (modal && icon && title && msg) {
       var config = {
-        success: { icon: "✅", title: "Berhasil" },
-        error: { icon: "❌", title: "Error" },
-        warning: { icon: "⚠️", title: "Perhatian" },
-        info: { icon: "ℹ️", title: "Info" },
+        success: { icon: "check-circle", cls: "is-success", title: "Berhasil" },
+        error: { icon: "x-circle", cls: "is-error", title: "Error" },
+        warning: { icon: "alert-triangle", cls: "is-warning", title: "Perhatian" },
+        info: { icon: "info", cls: "is-info", title: "Info" },
       };
       var c = config[type] || config.info;
-      icon.textContent = c.icon;
+      icon.className = "alert-icon " + c.cls;
+      renderSpriteIcon(icon, c.icon, 22);
       title.textContent = c.title;
       msg.textContent = message;
       modal.style.display = "flex";
@@ -198,11 +284,11 @@
       .then(function (r) {
         if (!r.ok) throw new Error("offline");
         pill.classList.remove("is-error");
-        txt.textContent = "Live · Sinkronisasi aktif";
+        txt.textContent = isEn() ? "Connected" : "Terhubung";
       })
       .catch(function () {
         pill.classList.add("is-error");
-        txt.textContent = "Terputus · Cek koneksi server";
+        txt.textContent = isEn() ? "Disconnected · Check server" : "Terputus · Cek koneksi server";
       });
   }
   checkLiveSync();
@@ -211,20 +297,17 @@
   });
 
   /* ------------------------------------------------- SmoothAreaChart SVG */
+  function trim3Decimals(val) {
+    var s = val.toFixed(3).replace(".", ",");
+    return s.indexOf(",") !== -1 ? s.replace(/0+$/, "").replace(/,$/, "") : s;
+  }
+
   function formatCompactIdr(val) {
-    var n = Math.round(Number(val) || 0);
-    var abs = Math.abs(n);
-    var sign = n < 0 ? "-" : "";
-    if (abs >= 1000000000) return sign + (abs / 1000000000).toFixed(1).replace(".", ",") + " M";
-    if (abs >= 1000000) return sign + (abs / 1000000).toFixed(1).replace(".", ",") + " jt";
-    if (abs >= 1000) return sign + Math.round(abs / 1000) + " rb";
-    return sign + abs;
+    return window.catatFormatCurrencyCompact(val);
   }
 
   function formatFullIdr(val) {
-    var n = Math.round(Number(val) || 0);
-    var sign = n < 0 ? "-" : "";
-    return sign + "Rp " + Math.abs(n).toLocaleString("id-ID");
+    return window.catatFormatCurrency(val);
   }
 
   function monotonePath(pts) {
@@ -581,25 +664,70 @@
   var title = document.getElementById("tx-dialog-title");
   var kindSelect = document.getElementById("tx-kind");
   var transferGroup = document.getElementById("transfer-group");
+  var catSelect = document.getElementById("tx-category");
+  var fixedGroup = document.getElementById("tx-fixed-group");
+  var fixedToggle = document.getElementById("tx-fixed-toggle");
+  var fixedOverrideInput = document.getElementById("tx-fixed-override");
+
+  function selectedCategoryDefaultFixed() {
+    if (!catSelect || catSelect.selectedIndex < 0) return false;
+    var opt = catSelect.options[catSelect.selectedIndex];
+    return Boolean(opt && opt.dataset && opt.dataset.isFixed === "1");
+  }
+
+  function syncFixedHidden() {
+    if (!fixedOverrideInput || !fixedToggle) return;
+    var kind = kindSelect ? kindSelect.value : "expense";
+    if (kind !== "expense") {
+      fixedOverrideInput.value = "";
+      return;
+    }
+    fixedOverrideInput.value = fixedToggle.checked ? "1" : "0";
+  }
 
   function applyKind(kind) {
     if (transferGroup) transferGroup.hidden = kind !== "transfer";
+    if (fixedGroup) fixedGroup.hidden = kind !== "expense";
+    if (kind !== "expense" && fixedToggle) {
+      fixedToggle.checked = false;
+    }
+    syncFixedHidden();
   }
 
   if (kindSelect) {
     kindSelect.addEventListener("change", function () {
       applyKind(this.value);
+      if (this.value === "expense" && fixedToggle) {
+        fixedToggle.checked = selectedCategoryDefaultFixed();
+        syncFixedHidden();
+      }
     });
   }
 
-  window.openTxCreate = function () {
+  if (catSelect) {
+    catSelect.addEventListener("change", function () {
+      if (fixedToggle && (!kindSelect || kindSelect.value === "expense")) {
+        fixedToggle.checked = selectedCategoryDefaultFixed();
+        syncFixedHidden();
+      }
+    });
+  }
+
+  if (fixedToggle) {
+    fixedToggle.addEventListener("change", syncFixedHidden);
+  }
+
+  window.openTxCreate = function (presetKind) {
     if (!form || !dialog) return;
     form.reset();
     form.action = "/transactions/create";
     title.textContent = "Transaksi baru";
     form.elements["occurred_at"].value = form.dataset.defaultOccurred;
-    form.elements["kind"].value = "expense";
-    applyKind("expense");
+    var k = presetKind || "expense";
+    form.elements["kind"].value = k;
+    if (form.elements["tags"]) form.elements["tags"].value = "";
+    if (fixedToggle) fixedToggle.checked = k === "expense" ? selectedCategoryDefaultFixed() : false;
+    applyKind(k);
     dialog.showModal();
     form.elements["amount"].focus();
   };
@@ -616,11 +744,24 @@
       data.kind === "transfer" && data.to_account_id != null ? String(data.to_account_id) : "";
     form.elements["merchant"].value = data.merchant;
     form.elements["note"].value = data.note;
+    if (form.elements["tags"]) form.elements["tags"].value = data.tags || "";
     form.elements["occurred_at"].value = data.occurred_at;
     form.elements["category_id"].value = data.category_id == null ? "" : String(data.category_id);
+    if (fixedToggle) {
+      fixedToggle.checked = data.kind === "expense" ? Boolean(data.effective_is_fixed) : false;
+    }
     applyKind(data.kind);
     dialog.showModal();
   };
+
+  if (form && dialog) {
+    var qs = new URLSearchParams(window.location.search);
+    if (qs.get("action") === "new") {
+      var qKind = qs.get("kind");
+      if (qKind !== "income" && qKind !== "transfer") qKind = "expense";
+      window.openTxCreate(qKind);
+    }
+  }
 
   window.closeTxDialog = function () {
     if (dialog) dialog.close();
@@ -783,9 +924,11 @@
     var checked = checkedCount();
     if (bulkDeleteBtn) {
       bulkDeleteBtn.disabled = checked === 0;
-      bulkDeleteBtn.textContent = checked > 0 ? "Hapus " + checked + " Terpilih" : "Hapus Terpilih";
+      bulkDeleteBtn.textContent = checked > 0
+        ? (isEn() ? "Delete " + checked + " Selected" : "Hapus " + checked + " Terpilih")
+        : (isEn() ? "Delete Selected" : "Hapus Terpilih");
     }
-    if (bulkCount) bulkCount.textContent = checked + " dipilih";
+    if (bulkCount) bulkCount.textContent = checked + (isEn() ? " selected" : " dipilih");
     if (checkAll) {
       checkAll.checked = checked > 0 && checked === selectBoxes.length;
       checkAll.indeterminate = checked > 0 && checked < selectBoxes.length;
@@ -796,7 +939,8 @@
     var checked = checkedCount();
     var bulkForm = document.getElementById("bulk-form");
     if (checked === 0 || !bulkForm) return false;
-    return window.requestConfirm(bulkForm, "Hapus " + checked + " transaksi terpilih?");
+    var msg = isEn() ? "Delete " + checked + " selected transactions?" : "Hapus " + checked + " transaksi terpilih?";
+    return window.requestConfirm(bulkForm, msg);
   };
 
   if (checkAll) {
@@ -813,4 +957,206 @@
   });
 
   updateBulkDelete();
+
+  /* --------------------------------------------------- Privacy Blur Toggle */
+  function syncPrivacyButton() {
+    var active = document.documentElement.classList.contains("privacy-mode");
+    var settingsToggle = document.getElementById("settings-privacy-toggle");
+    if (settingsToggle) settingsToggle.checked = active;
+    var btn = document.getElementById("privacy-toggle-btn");
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+    var iconShow = btn.querySelector(".privacy-icon-show");
+    var iconHide = btn.querySelector(".privacy-icon-hide");
+    if (iconShow) iconShow.hidden = active;
+    if (iconHide) iconHide.hidden = !active;
+    var lbl = btn.querySelector(".privacy-label");
+    if (lbl) {
+      lbl.textContent = isEn()
+        ? (active ? "Show Amounts" : "Hide Amounts")
+        : (active ? "Tampilkan Nominal" : "Samarkan Nominal");
+    }
+  }
+
+  window.catatTogglePrivacy = function () {
+    var root = document.documentElement;
+    var next = !root.classList.contains("privacy-mode");
+    root.classList.toggle("privacy-mode", next);
+    try {
+      localStorage.setItem("catat_privacy_mode", next ? "1" : "0");
+    } catch (_) {}
+    syncPrivacyButton();
+  };
+  var settingsPrivacyToggle = document.getElementById("settings-privacy-toggle");
+  if (settingsPrivacyToggle) {
+    settingsPrivacyToggle.addEventListener("change", function () {
+      var next = Boolean(settingsPrivacyToggle.checked);
+      document.documentElement.classList.toggle("privacy-mode", next);
+      try {
+        localStorage.setItem("catat_privacy_mode", next ? "1" : "0");
+      } catch (_) {}
+      syncPrivacyButton();
+    });
+  }
+  syncPrivacyButton();
+
+  /* ------------------------------------------------ Debounce Search (250ms) */
+  document.querySelectorAll("[data-debounce-submit]").forEach(function (inp) {
+    var delay = parseInt(inp.dataset.debounceSubmit || "250", 10) || 250;
+    var timer = null;
+    inp.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var formEl = inp.closest("form");
+        if (!formEl) return;
+        var pageInput = formEl.querySelector('input[name="page"]');
+        if (pageInput) pageInput.value = "1";
+        formEl.submit();
+      }, delay);
+    });
+  });
+
+  document.querySelectorAll("[data-debounce-filter]").forEach(function (inp) {
+    var selector = inp.dataset.debounceFilter;
+    var timer = null;
+    inp.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var q = (inp.value || "").trim().replace(/^#+/, "").toLowerCase();
+        document.querySelectorAll(selector).forEach(function (card) {
+          var hay = (card.dataset.filterText || card.textContent || "").toLowerCase();
+          card.style.display = !q || hay.indexOf(q) !== -1 ? "" : "none";
+        });
+      }, 250);
+    });
+  });
+
+  /* ---------------------------------------------------- Toast & 5s Undo */
+  var toastTimer = null;
+  window.showCatatToast = function (message, actionLabel, onAction, timeoutMs) {
+    var el = document.getElementById("catat-toast");
+    if (!el) return;
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    el.textContent = "";
+    var span = document.createElement("span");
+    span.textContent = message;
+    el.appendChild(span);
+    if (actionLabel && typeof onAction === "function") {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-sm";
+      btn.textContent = actionLabel;
+      btn.addEventListener("click", function () {
+        el.hidden = true;
+        onAction();
+      });
+      el.appendChild(btn);
+    }
+    el.hidden = false;
+    toastTimer = setTimeout(function () {
+      el.hidden = true;
+    }, timeoutMs || 5000);
+  };
+
+  /* --------------------------------------------------- Preset 1-Tap Execute */
+  window.executePreset = async function (presetId) {
+    try {
+      var res = await fetch("/presets/" + presetId + "/execute", {
+        method: "POST",
+        headers: { "Accept": "application/json" }
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Gagal mencatat preset");
+      window.showCatatToast(
+        data.message || "Preset dicatat",
+        "Undo",
+        async function () {
+          try {
+            var ures = await fetch("/transactions/" + data.transaction_id + "/undo", {
+              method: "POST",
+              headers: { "Accept": "application/json" }
+            });
+            if (!ures.ok) {
+              var uerr = await ures.json();
+              throw new Error(uerr.detail || "Gagal membatalkan transaksi");
+            }
+            window.showCatatToast("Transaksi dibatalkan", null, null, 2500);
+            setTimeout(function () { window.location.reload(); }, 400);
+          } catch (err) {
+            window.showAlert(err.message, "error");
+          }
+        },
+        5000
+      );
+    } catch (err) {
+      window.showAlert(err.message || "Gagal mencatat preset", "error");
+    }
+  };
+
+  /* --------------------------------------------------- Catet Lagi Duplicate */
+  window.duplicateTransaction = async function (txId) {
+    try {
+      var res = await fetch("/transactions/" + txId + "/duplicate", {
+        method: "POST",
+        headers: { "Accept": "application/json" }
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Gagal menduplikasi transaksi");
+      window.showCatatToast(
+        "Transaksi diduplikasi ke waktu sekarang",
+        "Muat Ulang",
+        function () { window.location.reload(); },
+        5000
+      );
+      setTimeout(function () { window.location.reload(); }, 1200);
+    } catch (err) {
+      window.showAlert(err.message || "Gagal menduplikasi transaksi", "warning");
+    }
+  };
+
+  /* ----------------------------------------------- Backup JSON Restore Form */
+  var restoreForm = document.getElementById("backupRestoreForm");
+  if (restoreForm) {
+    restoreForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var fileInput = document.getElementById("backupJsonFile");
+      var btn = document.getElementById("backupRestoreBtn");
+      var result = document.getElementById("backupRestoreResult");
+      var file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) return;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Merestore...";
+      }
+      if (result) result.style.display = "none";
+      try {
+        var fd = new FormData();
+        fd.append("file", file);
+        var res = await fetch("/api/import-backup", { method: "POST", body: fd });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Restore gagal");
+        if (result) {
+          var txCount = (data.counts && data.counts.transactions) || 0;
+          result.style.display = "block";
+          result.className = "alert success";
+          result.textContent = "Backup berhasil direstore (" + txCount + " transaksi).";
+        }
+        fileInput.value = "";
+      } catch (err) {
+        if (result) {
+          result.style.display = "block";
+          result.className = "alert error";
+          result.textContent = err.message || "Restore gagal";
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Restore Backup JSON";
+        }
+      }
+    });
+  }
 })();

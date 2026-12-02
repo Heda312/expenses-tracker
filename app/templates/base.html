@@ -1,5 +1,8 @@
+{% set active_lang = current_lang() %}
+{% set active_curr = current_currency() %}
+{% set curr_spec = currency_spec(active_curr) %}
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ active_lang }}" data-lang="{{ active_lang }}" data-currency="{{ active_curr }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,6 +14,12 @@
     var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     var dark = mode === "dark" || (mode === "system" && prefersDark);
     if (dark) document.documentElement.setAttribute("data-theme", "dark");
+    if (localStorage.getItem("catat_privacy_mode") === "1") {
+      document.documentElement.classList.add("privacy-mode");
+    }
+    if (localStorage.getItem("catat_show_ai_fab") === "0") {
+      document.documentElement.classList.add("hide-ai-fab");
+    }
     var meta = document.getElementById("meta-theme-color");
     if (meta) meta.content = dark ? "#131714" : "#f5f2eb";
   })();
@@ -21,13 +30,24 @@
   <link rel="stylesheet" href="/static/app.css?v={{ app_version }}">
 </head>
 <body>
+<script>
+window.CATAT_CONFIG = {{ {
+  "lang": active_lang,
+  "currency": active_curr,
+  "symbol": curr_spec.symbol,
+  "decimals": curr_spec.decimals,
+  "thousandsSep": curr_spec.thousands_sep,
+  "decimalSep": curr_spec.decimal_sep,
+  "spaceAfterSymbol": curr_spec.space_after_symbol
+} | tojson }};
+</script>
 <div class="shell">
   <aside class="sidebar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">C</span>
       <div class="brand-name">
         <span>{{ app_name }}</span>
-        <span class="brand-sub">Keuangan Pribadi</span>
+        <span class="brand-sub">{{ tr('Keuangan Pribadi', 'Personal Finance') }}</span>
       </div>
     </div>
 
@@ -39,7 +59,7 @@
           <rect x="3.5" y="13.5" width="7" height="7" rx="2"/>
           <rect x="13.5" y="13.5" width="7" height="7" rx="2"/>
         </svg>
-        <span>Dashboard</span>
+        <span>{{ tr('Dashboard', 'Dashboard') }}</span>
       </a>
       <a class="nav-link {% if page_name == 'transactions' %}active{% endif %}" href="/transactions">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -47,7 +67,7 @@
           <path d="M4 12h16"/>
           <path d="M4 17.5h10"/>
         </svg>
-        <span>Transaksi</span>
+        <span>{{ tr('Transaksi', 'Transactions') }}</span>
       </a>
       <a class="nav-link {% if page_name == 'accounts' %}active{% endif %}" href="/accounts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -55,7 +75,7 @@
           <path d="M3.5 10h17"/>
           <circle cx="16.5" cy="15" r="1"/>
         </svg>
-        <span>Dompet</span>
+        <span>{{ tr('Dompet', 'Wallets') }}</span>
       </a>
       <a class="nav-link {% if page_name == 'goals' %}active{% endif %}" href="/goals">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -63,7 +83,16 @@
           <circle cx="12" cy="12" r="4"/>
           <circle cx="12" cy="12" r="1"/>
         </svg>
-        <span>Target</span>
+        <span>{{ tr('Target', 'Goals') }}</span>
+      </a>
+      <a class="nav-link {% if page_name == 'receivables' %}active{% endif %}" href="/receivables">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>{{ tr('Hutang / Talangan', 'Debts / Loans') }}</span>
       </a>
       <a class="nav-link {% if page_name == 'budgets' %}active{% endif %}" href="/budgets">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -73,7 +102,7 @@
           <path d="M13 14V8"/>
           <path d="M18 14v-5"/>
         </svg>
-        <span>Budget</span>
+        <span>{{ tr('Budget', 'Budgets') }}</span>
       </a>
       <a class="nav-link {% if page_name == 'categories' %}active{% endif %}" href="/categories">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -82,38 +111,91 @@
           <circle cx="7" cy="12" r="1"/>
           <circle cx="7" cy="17" r="1"/>
         </svg>
-        <span>Kategori</span>
+        <span>{{ tr('Kategori', 'Categories') }}</span>
+      </a>
+      <a class="nav-link {% if page_name == 'installments' %}active{% endif %}" href="/installments">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="2"/>
+          <path d="M3 10h18M7 15h4M15 15h2"/>
+        </svg>
+        <span>{{ tr('Cicilan', 'Installments') }}</span>
+      </a>
+      <a class="nav-link {% if page_name == 'subscriptions' %}active{% endif %}" href="/subscriptions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-3-6.7"/>
+          <path d="M21 3v6h-6"/>
+        </svg>
+        <span>{{ tr('Langganan', 'Subscriptions') }}</span>
+      </a>
+      <a class="nav-link {% if page_name == 'wishlist' %}active{% endif %}" href="/wishlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>
+        </svg>
+        <span>{{ tr('Wishlist', 'Wishlist') }}</span>
+      </a>
+      <a class="nav-link {% if page_name == 'presets' %}active{% endif %}" href="/presets">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+        </svg>
+        <span>{{ tr('Preset', 'Presets') }}</span>
+      </a>
+      <a class="nav-link {% if page_name == 'tags' %}active{% endif %}" href="/tags">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>
+        </svg>
+        <span>{{ tr('Tag', 'Tags') }}</span>
       </a>
       <a class="nav-link {% if page_name == 'chats' %}active{% endif %}" href="/chats">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
-        <span>Chat AI</span>
+        <span>{{ tr('Chat AI', 'AI Chat') }}</span>
       </a>
       <a class="nav-link {% if page_name == 'settings' %}active{% endif %}" href="/settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="2.2"/>
           <path d="M12 4v2.2M12 17.8V20M4 12h2.2M17.8 12H20M6.4 6.4l1.6 1.6M16 16l1.6 1.6M6.4 17.6 8 16M16 8l1.6-1.6"/>
         </svg>
-        <span>Pengaturan</span>
+        <span>{{ tr('Pengaturan', 'Settings') }}</span>
       </a>
     </nav>
 
     <div class="sidebar-tools">
       <button type="button" class="btn btn-sm btn-block" id="sidebar-theme-toggle" onclick="catatToggleTheme()">
-        Mode Gelap
+        {{ tr('Mode Gelap', 'Dark Mode') }}
       </button>
       <div class="sidebar-version">v{{ app_version }}</div>
       <form class="sidebar-footer" method="post" action="/logout">
-        <button class="btn btn-ghost btn-sm btn-block" type="submit">Keluar</button>
+        <button class="btn btn-ghost btn-sm btn-block" type="submit">{{ tr('Keluar', 'Sign Out') }}</button>
       </form>
     </div>
   </aside>
 
   <main class="main">
-    {% set flash_key = request.query_params.get('flash') %}
-    {% if flash_key and flash_key in flash_messages %}
-      {% set flash_kind, flash_text = flash_messages[flash_key] %}
+    <div class="top-util-bar">
+      <div class="top-util-spacer"></div>
+      <div class="top-util-actions">
+        <button type="button" id="privacy-toggle-btn" class="btn btn-sm btn-ghost privacy-toggle-btn"
+                onclick="catatTogglePrivacy()" title="{{ tr('Sembunyikan/Tampilkan nominal saldo', 'Hide/Show balance amounts') }}" aria-pressed="false">
+          <span class="privacy-icon privacy-icon-show" aria-hidden="true">{{ ui_icon('eye', 16) }}</span>
+          <span class="privacy-icon privacy-icon-hide" aria-hidden="true" hidden>{{ ui_icon('eye-off', 16) }}</span>
+          <span class="privacy-label">{{ tr('Samarkan Nominal', 'Hide Amounts') }}</span>
+        </button>
+        {% set unread_notifs = unread_notifications_count() %}
+        <a href="/notifications" class="notif-bell-btn {% if page_name == 'notifications' %}active{% endif %}"
+           title="{{ tr('Pusat Notifikasi', 'Notification Center') }}" aria-label="{{ tr('Pusat Notifikasi', 'Notification Center') }}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="notif-unread-badge" class="notif-badge" {% if unread_notifs <= 0 %}hidden{% endif %}>{{ unread_notifs }}</span>
+        </a>
+      </div>
+    </div>
+
+    {% set resolved_flash = resolve_flash(request.query_params.get('flash')) %}
+    {% if resolved_flash %}
+      {% set flash_kind, flash_text = resolved_flash %}
       <div class="flash {{ flash_kind }}">{{ flash_text }}</div>
     {% endif %}
 
@@ -121,60 +203,62 @@
   </main>
 </div>
 
-<dialog id="confirm-dialog" class="app-dialog">
+<div id="catat-toast" class="catat-toast" role="status" aria-live="polite" hidden></div>
+
+<dialog id="confirm-dialog" class="app-dialog catat-dialog">
   <div class="dialog-head">
-    <h2 id="confirm-title">Konfirmasi</h2>
-    <button class="btn btn-icon btn-ghost" type="button" onclick="closeConfirm(false)" aria-label="Tutup">&times;</button>
+    <h2 id="confirm-title">{{ tr('Konfirmasi', 'Confirmation') }}</h2>
+    <button class="btn btn-icon btn-ghost" type="button" onclick="closeConfirm(false)" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
   </div>
   <div class="dialog-body"><p id="confirm-content" class="muted"></p></div>
   <div class="dialog-foot">
-    <button class="btn btn-ghost" type="button" onclick="closeConfirm(false)">Batal</button>
-    <button class="btn btn-danger" type="button" onclick="closeConfirm(true)">Lanjutkan</button>
+    <button class="btn btn-ghost" type="button" onclick="closeConfirm(false)">{{ tr('Batal', 'Cancel') }}</button>
+    <button class="btn btn-danger" type="button" onclick="closeConfirm(true)">{{ tr('Lanjutkan', 'Continue') }}</button>
   </div>
 </dialog>
 
 <!-- Alert Modal Global -->
 <div id="alert-modal" class="modal-overlay" style="display:none;" onclick="closeAlert()">
   <div class="alert-box" onclick="event.stopPropagation()">
-    <div class="alert-icon" id="alert-icon">ℹ️</div>
+    <div class="alert-icon is-info" id="alert-icon" aria-hidden="true">{{ ui_icon('info', 22) }}</div>
     <div class="alert-content">
-      <h3 id="alert-title">Info</h3>
+      <h3 id="alert-title">{{ tr('Info', 'Info') }}</h3>
       <p id="alert-message"></p>
     </div>
-    <button class="alert-close" type="button" onclick="closeAlert()" aria-label="Tutup">&times;</button>
+    <button class="alert-close" type="button" onclick="closeAlert()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
   </div>
 </div>
 
 <!-- AI Assistant FAB & Solid Popup -->
-<button type="button" id="ai-fab" class="ai-fab" aria-label="Buka Asisten AI">
+<button type="button" id="ai-fab" class="ai-fab" aria-label="{{ tr('Buka Asisten AI', 'Open AI Assistant') }}">
   <span class="ai-fab-dot" id="ai-fab-dot"></span>
-  <span>Asisten AI</span>
+  <span>{{ tr('Asisten AI', 'AI Assistant') }}</span>
 </button>
 
 <div id="ai-overlay" class="ai-overlay" aria-hidden="true">
-  <div id="ai-popup" class="ai-popup" role="dialog" aria-label="Asisten Bot AI">
+  <div id="ai-popup" class="ai-popup" role="dialog" aria-label="{{ tr('Asisten Bot AI', 'AI Assistant') }}">
     <div class="ai-popup-header">
       <div class="ai-popup-title">
-        <span class="ai-popup-provider" id="ai-popup-provider">Asisten Catat</span>
+        <span class="ai-popup-provider" id="ai-popup-provider">{{ tr('Asisten Catat', 'Catat Assistant') }}</span>
         <span class="ai-popup-model">
           <span class="dot" id="ai-popup-dot" style="background: var(--live)"></span>
-          <span id="ai-popup-model-label">siap · tersinkron</span>
+          <span id="ai-popup-model-label">{{ tr('siap · tersinkron', 'ready · synced') }}</span>
         </span>
       </div>
       <div class="ai-header-actions">
-        <button type="button" class="ai-icon-btn" id="ai-btn-sessions" title="Riwayat sesi" aria-label="Riwayat sesi">
+        <button type="button" class="ai-icon-btn" id="ai-btn-sessions" title="{{ tr('Riwayat sesi', 'Session history') }}" aria-label="{{ tr('Riwayat sesi', 'Session history') }}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
         </button>
-        <button type="button" class="ai-icon-btn" id="ai-btn-new" title="Chat baru" aria-label="Chat baru">
+        <button type="button" class="ai-icon-btn" id="ai-btn-new" title="{{ tr('Chat baru', 'New chat') }}" aria-label="{{ tr('Chat baru', 'New chat') }}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-        <button type="button" class="ai-icon-btn" id="ai-btn-expand" title="Perluas/Kecilkan" aria-label="Perluas atau kecilkan">
+        <button type="button" class="ai-icon-btn" id="ai-btn-expand" title="{{ tr('Perluas/Kecilkan', 'Expand/Collapse') }}" aria-label="{{ tr('Perluas atau kecilkan', 'Expand or collapse') }}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         </button>
-        <a class="ai-icon-btn" href="/settings#ai-bot" id="ai-btn-settings" title="Pengaturan API" aria-label="Pengaturan API">
+        <a class="ai-icon-btn" href="/settings#ai-bot" id="ai-btn-settings" title="{{ tr('Pengaturan API', 'API Settings') }}" aria-label="{{ tr('Pengaturan API', 'API Settings') }}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
-        <button type="button" class="ai-icon-btn" id="ai-btn-close" title="Tutup" aria-label="Tutup">
+        <button type="button" class="ai-icon-btn" id="ai-btn-close" title="{{ tr('Tutup', 'Close') }}" aria-label="{{ tr('Tutup', 'Close') }}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -184,28 +268,40 @@
       <div id="ai-sessions-drawer" class="ai-sessions-drawer">
         <div class="card-head" style="margin-bottom:4px;">
           <div>
-            <h2 class="card-title">Riwayat Sesi</h2>
-            <p class="card-sub">Tersinkron dengan aplikasi Android</p>
+            <h2 class="card-title">{{ tr('Riwayat Sesi', 'Session History') }}</h2>
+            <p class="card-sub">{{ tr('Tersinkron dengan aplikasi Android', 'Synced with Android app') }}</p>
           </div>
-          <button type="button" class="btn btn-sm btn-ghost" id="ai-sessions-close">Tutup</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="ai-sessions-close">{{ tr('Tutup', 'Close') }}</button>
         </div>
         <div id="ai-sessions-list" class="stack" style="gap:8px;"></div>
       </div>
 
       <div id="ai-quick-prompts" class="ai-quick-prompts">
-        <button type="button" class="choice-pill" data-prompt="Ringkas keuangan bulan ini">Ringkas keuangan bulan ini</button>
-        <button type="button" class="choice-pill" data-prompt="Kategori paling boros">Kategori paling boros</button>
-        <button type="button" class="choice-pill" data-prompt="Status budget & target">Status budget &amp; target</button>
-        <button type="button" class="choice-pill" data-prompt="Catat pengeluaran 25rb kopi di Cash" data-prefill="1">Catat pengeluaran...</button>
+        <button type="button" class="choice-pill" data-prompt="{{ tr('Ringkas keuangan bulan ini', 'Summarize this month finances') }}">{{ tr('Ringkas keuangan bulan ini', 'Summarize this month') }}</button>
+        <button type="button" class="choice-pill" data-prompt="{{ tr('Kategori paling boros', 'Top spending categories') }}">{{ tr('Kategori paling boros', 'Top spending categories') }}</button>
+        <button type="button" class="choice-pill" data-prompt="{{ tr('Status budget & target', 'Budget and goals status') }}">{{ tr('Status budget & target', 'Budget & goals status') }}</button>
+        <button type="button" class="choice-pill" data-prompt="{{ tr('Catat pengeluaran 25rb kopi di Cash', 'Log 25000 coffee expense in Cash') }}" data-prefill="1">{{ tr('Catat pengeluaran...', 'Log expense...') }}</button>
       </div>
 
       <div id="ai-messages" class="ai-messages"></div>
     </div>
 
+    <div id="ai-attach-preview" class="ai-attach-preview">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <img id="ai-attach-thumb" class="ai-attach-thumb" src="" alt="{{ tr('Preview struk', 'Receipt preview') }}">
+        <span id="ai-attach-name" class="list-title-text">{{ tr('Foto struk siap dipindai', 'Receipt photo ready') }}</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost btn-danger" id="ai-attach-clear">{{ tr('Hapus', 'Remove') }}</button>
+    </div>
+
     <form id="ai-composer" class="ai-composer" data-ajax="1">
-      <textarea id="ai-input" rows="1" placeholder="Tanya keuangan atau catat transaksi..."></textarea>
-      <button type="button" class="btn btn-sm btn-danger" id="ai-btn-stop" style="display:none;">Hentikan</button>
-      <button type="submit" class="btn btn-sm btn-primary" id="ai-btn-send">Kirim</button>
+      <input type="file" id="ai-image-input" accept="image/*" style="display:none;">
+      <button type="button" class="ai-icon-btn" id="ai-btn-attach" title="{{ tr('Scan Struk AI Vision (lampirkan gambar)', 'Scan Receipt via AI Vision') }}" aria-label="{{ tr('Lampirkan foto struk', 'Attach receipt photo') }}">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <textarea id="ai-input" rows="1" placeholder="{{ tr('Tanya keuangan, catat, atau lampirkan foto struk...', 'Ask about finances, log, or attach a receipt...') }}"></textarea>
+      <button type="button" class="btn btn-sm btn-danger" id="ai-btn-stop" style="display:none;">{{ tr('Hentikan', 'Stop') }}</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="ai-btn-send">{{ tr('Kirim', 'Send') }}</button>
     </form>
   </div>
 </div>

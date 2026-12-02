@@ -1,5 +1,6 @@
+{% set active_lang = current_lang() %}
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ active_lang }}" data-lang="{{ active_lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,36 +17,42 @@
   })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ app_version }}">
-  <title>Masuk · {{ app_name }}</title>
+  <title>{{ tr('Masuk', 'Sign In') }} · {{ app_name }}</title>
   <link rel="stylesheet" href="/static/app.css?v={{ app_version }}">
 </head>
 <body>
+<form method="post" action="/language" class="lang-switcher" aria-label="{{ tr('Pilih bahasa', 'Select language') }}">
+  <input type="hidden" name="next" value="/login">
+  <button type="submit" name="lang" value="id" class="choice-pill {% if active_lang == 'id' %}active{% endif %}">ID</button>
+  <button type="submit" name="lang" value="en" class="choice-pill {% if active_lang == 'en' %}active{% endif %}">EN</button>
+</form>
+
 <div class="login-wrap">
   <div class="card login-card">
     <div class="login-head">
       <span class="brand-mark">C</span>
       <div>
-        <h1>Masuk</h1>
-        <p class="muted">Catat pengeluaran dari struk, web, dan asisten AI.</p>
+        <h1>{{ tr('Masuk', 'Sign In') }}</h1>
+        <p class="muted">{{ tr('Catat pengeluaran dari struk, web, dan asisten AI.', 'Track expenses from receipts, web, and AI assistant.') }}</p>
       </div>
     </div>
 
-    {% set flash_key = request.query_params.get('flash') %}
-    {% if flash_key and flash_key in flash_messages %}
-      {% set flash_kind, flash_text = flash_messages[flash_key] %}
+    {% set resolved_flash = resolve_flash(request.query_params.get('flash')) %}
+    {% if resolved_flash %}
+      {% set flash_kind, flash_text = resolved_flash %}
       <div class="flash {{ flash_kind }}">{{ flash_text }}</div>
     {% endif %}
 
     <form method="post" action="/login" class="form-grid">
       <div class="field">
-        <label for="username">Username</label>
+        <label for="username">{{ tr('Username', 'Username') }}</label>
         <input id="username" name="username" type="text" value="{{ username }}" autocomplete="username" required autofocus>
       </div>
       <div class="field">
-        <label for="password">Password</label>
+        <label for="password">{{ tr('Password', 'Password') }}</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required>
       </div>
-      <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+      <button class="btn btn-primary btn-block" type="submit">{{ tr('Masuk', 'Sign In') }}</button>
     </form>
   </div>
 </div>

@@ -1,40 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Transaksi · {{ app_name }}{% endblock %}
+{% block title %}{{ tr('Transaksi', 'Transactions') }} · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Transaksi</h1>
-    <p class="muted">{{ total }} transaksi ditemukan · {{ period.label }}</p>
+    <h1>{{ tr('Transaksi', 'Transactions') }}</h1>
+    <p class="muted">{{ total }} {{ tr('transaksi ditemukan', 'transactions found') }} · {{ period.label }}</p>
   </div>
   <div class="row-actions">
-    <button class="btn btn-primary" type="button" onclick="openPicker()">Tambah</button>
-    {% if period.type == 'month' %}
-      <details class="export-menu">
-        <summary class="btn">Export</summary>
-        <div class="export-menu-panel">
-          <strong>Export {{ period.label }}</strong>
-          <a href="/export.xlsx?period={{ period.key }}">Excel laporan</a>
-          <a href="/export/transaksi.csv?period={{ period.key }}">CSV transaksi (bisa di-import)</a>
-        </div>
-      </details>
-    {% endif %}
+    <a class="btn btn-ghost btn-sm" href="/tags">{{ ui_icon('tag', 15) }} <span>{{ tr('Jelajah Tag', 'Explore Tags') }}</span></a>
+    <button class="btn btn-primary" type="button" onclick="openPicker()">{{ tr('Tambah', 'Add') }}</button>
+    <details class="export-menu">
+      <summary class="btn">{{ tr('Ekspor', 'Export') }}</summary>
+      <div class="export-menu-panel">
+        <strong>{{ tr('Ekspor', 'Export') }} {{ period.label }}</strong>
+        <a href="/transactions/export.xlsx?{{ export_query }}">{{ tr('Excel multi-sheet (.xlsx)', 'Multi-sheet Excel (.xlsx)') }}</a>
+        <a href="/transactions/export.csv?{{ export_query }}">{{ tr('CSV transaksi (.csv)', 'Transactions CSV (.csv)') }}</a>
+      </div>
+    </details>
   </div>
 
   <!-- Picker Modal -->
-  <dialog id="picker-dialog">
+  <dialog id="picker-dialog" class="catat-dialog">
     <div class="dialog-head">
-      <h2>Tambah Transaksi</h2>
-      <button class="btn btn-icon btn-ghost" type="button" onclick="closePicker()" aria-label="Tutup">&times;</button>
+      <h2>{{ tr('Tambah Transaksi', 'New Transaction') }}</h2>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="closePicker()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
     </div>
     <div class="dialog-body" style="display:flex;flex-direction:column;gap:12px">
-      <button class="btn btn-primary" type="button" onclick="openUpload()">Upload Struk</button>
-      <button class="btn btn-ghost" type="button" onclick="openTxCreate();closePicker()">Manual</button>
+      <button class="btn btn-primary" type="button" onclick="openUpload()">{{ tr('Upload Struk', 'Upload Receipt') }}</button>
+      <button class="btn btn-ghost" type="button" onclick="openTxCreate();closePicker()">{{ tr('Manual', 'Manual Entry') }}</button>
     </div>
   </dialog>
 
   <!-- Custom Alert Modal -->
-  <dialog id="alert-dialog">
+  <dialog id="alert-dialog" class="catat-dialog">
     <div class="dialog-head">
       <div style="display:flex;align-items:center;gap:10px">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--warn)">
@@ -42,9 +41,9 @@
           <line x1="12" y1="9" x2="12" y2="13"/>
           <line x1="12" y1="17" x2="12.01" y2="17"/>
         </svg>
-        <h2 style="margin:0">Peringatan</h2>
+        <h2 style="margin:0">{{ tr('Peringatan', 'Warning') }}</h2>
       </div>
-      <button class="btn btn-icon btn-ghost" type="button" onclick="closeAlertDialog()" aria-label="Tutup">&times;</button>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="closeAlertDialog()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
     </div>
     <div class="dialog-body">
       <div id="alert-content" class="muted" style="padding:10px 0"></div>
@@ -55,16 +54,16 @@
   </dialog>
 
   <!-- Upload Preview Modal -->
-  <dialog id="upload-preview-dialog">
+  <dialog id="upload-preview-dialog" class="catat-dialog catat-dialog-wide">
     <div class="dialog-head">
-      <h2>Preview Struk</h2>
-      <button class="btn btn-icon btn-ghost" type="button" onclick="closeUploadPreview()" aria-label="Tutup">&times;</button>
+      <h2>{{ tr('Preview Struk', 'Receipt Preview') }}</h2>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="closeUploadPreview()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
     </div>
     <!-- Loading overlay (disembunyikan default; app.js mengubah ke flex saat OCR) -->
     <div id="upload-loading" style="display:none;position:absolute;inset:0;background:var(--scrim);align-items:center;justify-content:center;z-index:10">
       <div style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:18px 24px;font-size:15px;text-align:center">
         <span class="loading" style="width:36px;height:36px;border-width:3px;margin:0 auto 10px;display:block"></span>
-        Memindai struk...
+        {{ tr('Memindai struk...', 'Scanning receipt...') }}
       </div>
     </div>
     <div class="dialog-body" style="display:flex;flex-direction:column;gap:12px;align-items:center;position:relative">
@@ -73,7 +72,7 @@
         <div id="preview-text" class="muted" style="font-size:12.5px;white-space:pre-wrap"></div>
         <div id="preview-errors" class="alert alert-error" style="display:none;margin-top:6px"></div>
         <div style="margin-top:6px">
-          <label class="hint">Nominal</label>
+          <label class="hint">{{ tr('Nominal', 'Amount') }}</label>
           <input id="preview-amount" inputmode="numeric" style="width:100%">
         </div>
         <div style="margin-top:6px">
@@ -81,39 +80,39 @@
           <input id="preview-merchant" maxlength="120" style="width:100%">
         </div>
         <div style="margin-top:6px">
-          <label class="hint">Waktu</label>
+          <label class="hint">{{ tr('Waktu', 'Date & Time') }}</label>
           <input id="preview-date" type="datetime-local" style="width:100%">
         </div>
-         <div style="margin-top:6px">
-          <label class="hint">Jenis transaksi</label>
+        <div style="margin-top:6px">
+          <label class="hint">{{ tr('Jenis transaksi', 'Transaction type') }}</label>
           <select id="preview-kind" style="width:100%">
-            <option value="expense">Pengeluaran</option>
-            <option value="income">Pemasukan</option>
+            <option value="expense">{{ tr('Pengeluaran', 'Expense') }}</option>
+            <option value="income">{{ tr('Pemasukan', 'Income') }}</option>
           </select>
         </div>
         <div style="margin-top:6px">
-          <label class="hint">Kategori</label>
+          <label class="hint">{{ tr('Kategori', 'Category') }}</label>
           <select id="preview-category" style="width:100%">
-            <option value="">Tanpa kategori</option>
-            <optgroup label="Pengeluaran">
+            <option value="">{{ tr('Tanpa kategori', 'Uncategorized') }}</option>
+            <optgroup label="{{ tr('Pengeluaran', 'Expense') }}">
               {% for category in categories if category.kind == 'expense' %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}
             </optgroup>
-            <optgroup label="Pemasukan">
+            <optgroup label="{{ tr('Pemasukan', 'Income') }}">
               {% for category in categories if category.kind == 'income' %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}
             </optgroup>
           </select>
         </div>
         <div style="margin-top:6px">
-          <label class="hint">Dompet</label>
+          <label class="hint">{{ tr('Dompet', 'Wallet') }}</label>
           <select id="preview-account" style="width:100%">
-            {% for account in accounts %}<option value="{{ account.id }}">{{ account.name }}{% if account.archived %} (arsip){% endif %}</option>{% endfor %}
+            {% for account in accounts %}<option value="{{ account.id }}">{{ account.name }}{% if account.archived %} ({{ tr('arsip', 'archived') }}){% endif %}</option>{% endfor %}
           </select>
         </div>
       </div>
     </div>
     <div class="dialog-foot">
-      <button class="btn btn-ghost" type="button" onclick="closeUploadPreview()">Batal</button>
-      <button class="btn btn-primary" type="button" id="save-upload-btn">Simpan</button>
+      <button class="btn btn-ghost" type="button" onclick="closeUploadPreview()">{{ tr('Batal', 'Cancel') }}</button>
+      <button class="btn btn-primary" type="button" id="save-upload-btn">{{ tr('Simpan', 'Save') }}</button>
     </div>
   </dialog>
 </div>
@@ -123,28 +122,42 @@
 <form class="card filters" method="get" action="/transactions">
   {% include "_period_fields.html" %}
   <div class="field">
-    <label for="f-account">Dompet</label>
+    <label for="f-account">{{ tr('Dompet', 'Wallet') }}</label>
     <select id="f-account" name="account_id">
-      <option value="">Semua</option>
+      <option value="">{{ tr('Semua', 'All') }}</option>
       {% for account in accounts %}
         <option value="{{ account.id }}" {% if account_id == account.id|string %}selected{% endif %}>{{ account.name }}</option>
       {% endfor %}
     </select>
   </div>
   <div class="field">
-    <label for="f-category">Kategori</label>
+    <label for="f-category">{{ tr('Kategori', 'Category') }}</label>
     <select id="f-category" name="category_id">
-      <option value="">Semua</option>
-      <optgroup label="Pengeluaran">{% for category in categories if category.kind == 'expense' %}<option value="{{ category.id }}" {% if category_id == category.id|string %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</optgroup>
-      <optgroup label="Pemasukan">{% for category in categories if category.kind == 'income' %}<option value="{{ category.id }}" {% if category_id == category.id|string %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</optgroup>
+      <option value="">{{ tr('Semua', 'All') }}</option>
+      <optgroup label="{{ tr('Pengeluaran', 'Expense') }}">{% for category in categories if category.kind == 'expense' %}<option value="{{ category.id }}" {% if category_id == category.id|string %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</optgroup>
+      <optgroup label="{{ tr('Pemasukan', 'Income') }}">{% for category in categories if category.kind == 'income' %}<option value="{{ category.id }}" {% if category_id == category.id|string %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</optgroup>
     </select>
   </div>
   <div class="field">
-    <label for="f-q">Cari</label>
-    <input id="f-q" name="q" value="{{ q }}" placeholder="merchant atau catatan">
+    <label for="f-kind">{{ tr('Jenis', 'Type') }}</label>
+    <select id="f-kind" name="kind">
+      <option value="">{{ tr('Semua', 'All') }}</option>
+      <option value="expense" {% if kind == 'expense' %}selected{% endif %}>{{ tr('Pengeluaran', 'Expense') }}</option>
+      <option value="income" {% if kind == 'income' %}selected{% endif %}>{{ tr('Pemasukan', 'Income') }}</option>
+      <option value="transfer" {% if kind == 'transfer' %}selected{% endif %}>{{ tr('Transfer', 'Transfer') }}</option>
+      <option value="talangan" {% if kind == 'talangan' %}selected{% endif %}>{{ tr('Hutang / Talangan & Pelunasan', 'Debts / Loans & Repayments') }}</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-tag">{{ tr('Tag', 'Tag') }}</label>
+    <input id="f-tag" name="tag" value="{{ tag }}" placeholder="#makan" data-debounce-submit="250">
+  </div>
+  <div class="field">
+    <label for="f-q">{{ tr('Cari', 'Search') }}</label>
+    <input id="f-q" name="q" value="{{ q }}" placeholder="{{ tr('merchant atau catatan', 'merchant or note') }}" data-debounce-submit="250">
   </div>
   <div class="row-actions">
-    <button class="btn" type="submit">Terapkan</button>
+    <button class="btn" type="submit">{{ tr('Terapkan', 'Apply') }}</button>
   </div>
 </form>
 
@@ -154,20 +167,20 @@
           onsubmit="return window.confirmBulkDelete ? confirmBulkDelete() : true">
       {% include "_period_fields.html" %}
       <div class="bulk-bar">
-        <span class="muted" id="bulk-count">0 dipilih</span>
-        <button class="btn btn-sm btn-danger" type="submit" id="bulk-delete" disabled>Hapus Terpilih</button>
+        <span class="muted" id="bulk-count">0 {{ tr('dipilih', 'selected') }}</span>
+        <button class="btn btn-sm btn-danger" type="submit" id="bulk-delete" disabled>{{ tr('Hapus Terpilih', 'Delete Selected') }}</button>
       </div>
     </form>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th class="col-check"><input type="checkbox" id="check-all" aria-label="Pilih semua"></th>
-            <th>Tanggal</th>
-            <th>Keterangan</th>
-            <th>Dompet</th>
-            <th class="right">Nominal</th>
-            <th class="right">Aksi</th>
+            <th class="col-check"><input type="checkbox" id="check-all" aria-label="{{ tr('Pilih semua', 'Select all') }}"></th>
+            <th>{{ tr('Tanggal', 'Date') }}</th>
+            <th>{{ tr('Keterangan', 'Details') }}</th>
+            <th>{{ tr('Dompet', 'Wallet') }}</th>
+            <th class="right">{{ tr('Nominal', 'Amount') }}</th>
+            <th class="right">{{ tr('Aksi', 'Actions') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -176,47 +189,55 @@
             <tr class="{% if item.status == 'pending' %}row-pending{% endif %}">
               <td class="col-check">
                 <input type="checkbox" class="tx-select" form="bulk-form" name="tx_ids"
-                       value="{{ item.id }}" aria-label="Pilih transaksi {{ item.id }}">
+                       value="{{ item.id }}" aria-label="{{ tr('Pilih transaksi', 'Select transaction') }} {{ item.id }}">
               </td>
               <td class="nowrap">
                 <div>{{ format_dt(item.occurred_at) }}</div>
-                {% if item.status == 'pending' %}<span class="badge badge-pending">Menunggu</span>{% endif %}
+                {% if item.status == 'pending' %}<span class="badge badge-pending">{{ tr('Menunggu', 'Pending') }}</span>{% endif %}
               </td>
               <td>
                 {% set src_badge = source_badge(item.source) %}
                 <div class="cell-title-wrap">
                   <span class="cell-title">{{ item.merchant or '-' }}</span>
+                  {% if item.kind == 'receivable' %}<span class="badge badge-pending">{{ tr('Hutang / Talangan', 'Debt / Loan') }}</span>{% elif item.kind == 'repayment' %}<span class="badge badge-ok">{{ tr('Pelunasan', 'Repayment') }}</span>{% endif %}
                   {% if src_badge %}<span class="badge-source">{{ src_badge }}</span>{% endif %}
+                  {% for tg in item.tag_list %}
+                    <span class="tag-pill">#{{ tg }}</span>
+                  {% endfor %}
                 </div>
                 <div class="cell-sub">
-                  {{ item.category.name if item.category else 'Tanpa kategori' }}
+                  {{ item.category.name if item.category else tr('Tanpa kategori', 'Uncategorized') }}
                   {% if item.kind == 'transfer' and item.to_account %}
-                    &middot; transfer ke {{ item.to_account.name }}
+                    &middot; {{ tr('transfer ke', 'transfer to') }} {{ item.to_account.name }}
                   {% endif %}
                   {% if item.note %}
-                    <br><span style="color: var(--muted); font-size: 0.9em;">💬 {{ item.note }}</span>
+                    <br><span class="tx-note-inline">{{ ui_icon('note', 13, 'ui-icon note-icon') }} {{ item.note }}</span>
                   {% endif %}
                 </div>
               </td>
               <td>{{ item.account.name if item.account else '-' }}</td>
-              <td class="right num {% if item.kind == 'expense' %}amount-expense{% elif item.kind == 'income' %}amount-income{% elif item.kind == 'transfer' %}amount-transfer{% endif %}">
-                {% if item.kind == 'expense' %}-{% elif item.kind == 'income' %}+{% elif item.kind == 'transfer' %}=={% endif %}{{ format_idr(item.amount) }}
+              <td class="right num {% if item.kind in ('expense', 'receivable') %}amount-expense{% elif item.kind in ('income', 'repayment') %}amount-income{% elif item.kind == 'transfer' %}amount-transfer{% endif %}">
+                <span class="money-value">{% if item.kind in ('expense', 'receivable') %}-{% elif item.kind in ('income', 'repayment') %}+{% elif item.kind == 'transfer' %}=={% endif %}{{ format_currency(item.amount) }}</span>
               </td>
               <td>
                 <div class="row-actions end">
                   {% if item.status == 'pending' %}
                     <form method="post" action="/transactions/{{ item.id }}/confirm">
                       {% include "_period_fields.html" %}
-                      <button class="btn btn-sm btn-primary" type="submit">Simpan</button>
+                      <button class="btn btn-sm btn-primary" type="submit">{{ tr('Simpan', 'Save') }}</button>
                     </form>
+                  {% endif %}
+                  {% if item.kind in ('expense', 'income', 'transfer') %}
+                    <button class="btn btn-sm btn-ghost" type="button"
+                            onclick="duplicateTransaction({{ item.id }})">{{ tr('Catet Lagi', 'Log Again') }}</button>
                   {% endif %}
                   <button class="btn btn-sm btn-ghost" type="button"
                           data-tx='{{ row.form | tojson }}'
-                          onclick="openTxEdit(this)">Ubah</button>
+                          onclick="openTxEdit(this)">{{ tr('Ubah', 'Edit') }}</button>
                   <form method="post" action="/transactions/{{ item.id }}/delete"
-                        onsubmit="return requestConfirm(this, 'Hapus transaksi ini?')">
+                        onsubmit="return requestConfirm(this, '{{ tr('Hapus transaksi ini?', 'Delete this transaction?') }}')">
                     {% include "_period_fields.html" %}
-                    <button class="btn btn-sm btn-ghost btn-danger" type="submit">Hapus</button>
+                    <button class="btn btn-sm btn-ghost btn-danger" type="submit">{{ tr('Hapus', 'Delete') }}</button>
                   </form>
                 </div>
               </td>
@@ -229,66 +250,67 @@
     {% if pages > 1 %}
       {% set query = pagination_query %}
       <div class="pagination">
-        <span>Halaman {{ page }} dari {{ pages }}</span>
+        <span>{{ tr('Menampilkan', 'Showing') }} {{ range_start }}–{{ range_end }} {{ tr('dari', 'of') }} {{ total }} · {{ tr('Halaman', 'Page') }} {{ page }}/{{ pages }}</span>
         <div class="row-actions">
           {% if page > 1 %}
-            <a class="btn btn-sm btn-ghost" href="/transactions?{{ query }}&page={{ page - 1 }}">Sebelumnya</a>
+            <a class="btn btn-sm btn-ghost" href="/transactions?{{ query }}&page={{ page - 1 }}">{{ tr('Sebelumnya', 'Previous') }}</a>
           {% endif %}
           {% if page < pages %}
-            <a class="btn btn-sm btn-ghost" href="/transactions?{{ query }}&page={{ page + 1 }}">Berikutnya</a>
+            <a class="btn btn-sm btn-ghost" href="/transactions?{{ query }}&page={{ page + 1 }}">{{ tr('Muat lebih banyak', 'Load more') }} &rarr;</a>
           {% endif %}
         </div>
       </div>
     {% endif %}
   {% else %}
     <div class="empty">
-      <strong>Belum ada transaksi</strong>
-      Kirim foto struk ke bot Telegram, atau tekan tombol Tambah.
+      <strong>{{ tr('Belum ada transaksi', 'No transactions yet') }}</strong>
+      <p>{{ tr('Kirim foto struk ke bot Telegram, atau tekan tombol di bawah untuk mencatat transaksi pertama.', 'Send a receipt photo or click below to record your first transaction.') }}</p>
+      <button type="button" class="btn btn-sm btn-primary" onclick="openTxCreate()" style="margin-top:10px;">{{ tr('Catat Transaksi Pertama', 'Record First Transaction') }}</button>
     </div>
   {% endif %}
 </div>
 
-<dialog id="tx-dialog">
+<dialog id="tx-dialog" class="catat-dialog catat-dialog-wide">
   <form id="tx-form" method="post" action="/transactions/create" data-default-occurred="{{ default_occurred }}">
     <div class="dialog-head">
-      <h2 id="tx-dialog-title">Transaksi baru</h2>
-      <button class="btn btn-icon btn-ghost" type="button" onclick="closeTxDialog()" aria-label="Tutup">&times;</button>
+      <h2 id="tx-dialog-title">{{ tr('Transaksi baru', 'New transaction') }}</h2>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="closeTxDialog()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
     </div>
 
     <div class="dialog-body form-grid">
       <div class="field">
-        <label for="tx-kind">Jenis</label>
+        <label for="tx-kind">{{ tr('Jenis', 'Type') }}</label>
         <select id="tx-kind" name="kind">
-          <option value="expense">Pengeluaran</option>
-          <option value="income">Pemasukan</option>
-          <option value="transfer">Transfer antar dompet</option>
+          <option value="expense">{{ tr('Pengeluaran', 'Expense') }}</option>
+          <option value="income">{{ tr('Pemasukan', 'Income') }}</option>
+          <option value="transfer">{{ tr('Transfer antar dompet', 'Wallet transfer') }}</option>
         </select>
       </div>
 
       <div class="form-row">
         <div class="field">
-          <label for="tx-amount">Nominal</label>
+          <label for="tx-amount">{{ tr('Nominal', 'Amount') }}</label>
           <input id="tx-amount" name="amount" inputmode="numeric" placeholder="47.500" required>
         </div>
         <div class="field">
-          <label for="tx-date">Waktu</label>
+          <label for="tx-date">{{ tr('Waktu', 'Date & Time') }}</label>
           <input id="tx-date" name="occurred_at" type="datetime-local" required>
         </div>
       </div>
 
       <div class="form-row">
         <div class="field">
-          <label for="tx-account">Dompet</label>
+          <label for="tx-account">{{ tr('Dompet', 'Wallet') }}</label>
           <select id="tx-account" name="account_id">
             {% for account in accounts %}
-              <option value="{{ account.id }}">{{ account.name }}{% if account.archived %} (arsip){% endif %}</option>
+              <option value="{{ account.id }}">{{ account.name }}{% if account.archived %} ({{ tr('arsip', 'archived') }}){% endif %}</option>
             {% endfor %}
           </select>
         </div>
         <div class="field" id="transfer-group" hidden>
-          <label for="tx-to-account">Ke dompet</label>
+          <label for="tx-to-account">{{ tr('Ke dompet', 'To wallet') }}</label>
           <select id="tx-to-account" name="to_account_id">
-            <option value="">Pilih dompet</option>
+            <option value="">{{ tr('Pilih dompet', 'Choose wallet') }}</option>
             {% for account in accounts %}
               <option value="{{ account.id }}">{{ account.name }}</option>
             {% endfor %}
@@ -297,30 +319,46 @@
       </div>
 
       <div class="field">
-        <label for="tx-category">Kategori</label>
+        <label for="tx-category">{{ tr('Kategori', 'Category') }}</label>
         <select id="tx-category" name="category_id">
-          <option value="">Tanpa kategori</option>
-          <optgroup label="Pengeluaran">{% for category in categories if category.kind == 'expense' %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}</optgroup>
-          <optgroup label="Pemasukan">{% for category in categories if category.kind == 'income' %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}</optgroup>
+          <option value="" data-is-fixed="0">{{ tr('Tanpa kategori', 'Uncategorized') }}</option>
+          <optgroup label="{{ tr('Pengeluaran', 'Expense') }}">{% for category in categories if category.kind == 'expense' %}<option value="{{ category.id }}" data-is-fixed="{{ '1' if effective_category_is_fixed(category) else '0' }}">{{ category.name }}</option>{% endfor %}</optgroup>
+          <optgroup label="{{ tr('Pemasukan', 'Income') }}">{% for category in categories if category.kind == 'income' %}<option value="{{ category.id }}" data-is-fixed="0">{{ category.name }}</option>{% endfor %}</optgroup>
         </select>
+      </div>
+
+      <div class="field" id="tx-fixed-group">
+        <input type="hidden" id="tx-fixed-override" name="is_fixed_override" value="">
+        <label class="switch-row">
+          <span>
+            <strong>{{ tr('Pengeluaran sekali bayar', 'One-time / fixed expense') }}</strong><br>
+            <span class="hint" style="margin:0;">{{ tr('Tetap / tagihan / dadakan — tidak masuk rata-rata belanja harian', 'Fixed / bill / one-off — excluded from daily average spend') }}</span>
+          </span>
+          <input type="checkbox" id="tx-fixed-toggle">
+        </label>
       </div>
 
       <div class="field">
         <label for="tx-merchant">Merchant</label>
-        <input id="tx-merchant" name="merchant" maxlength="120" placeholder="Indomaret">
+        <input id="tx-merchant" name="merchant" maxlength="120" placeholder="{{ tr('Contoh: Indomaret', 'e.g. Supermarket') }}">
       </div>
 
       <div class="field">
-        <label for="tx-note">Catatan</label>
-        <input id="tx-note" name="note" maxlength="500" placeholder="Opsional">
+        <label for="tx-note">{{ tr('Catatan', 'Note') }}</label>
+        <input id="tx-note" name="note" maxlength="500" placeholder="{{ tr('Opsional', 'Optional') }}">
+      </div>
+
+      <div class="field">
+        <label for="tx-tags">{{ tr('Tag (opsional, pisahkan koma)', 'Tags (optional, comma separated)') }}</label>
+        <input id="tx-tags" name="tags" maxlength="300" placeholder="makan, kerja">
       </div>
 
       {% include "_period_fields.html" %}
     </div>
 
     <div class="dialog-foot">
-      <button class="btn btn-ghost" type="button" onclick="closeTxDialog()">Batal</button>
-      <button class="btn btn-primary" type="submit">Simpan</button>
+      <button class="btn btn-ghost" type="button" onclick="closeTxDialog()">{{ tr('Batal', 'Cancel') }}</button>
+      <button class="btn btn-primary" type="submit">{{ tr('Simpan', 'Save') }}</button>
     </div>
   </form>
 </dialog>

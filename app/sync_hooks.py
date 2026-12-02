@@ -18,15 +18,46 @@ from datetime import datetime, timezone
 from sqlalchemy import event, inspect, text
 from sqlalchemy.orm import Session
 
-from app.models import Account, Budget, Category, ChatMessage, Transaction
+from app.models import (
+    Account,
+    ActivityLog,
+    Budget,
+    Category,
+    ChatMessage,
+    Installment,
+    InstallmentSchedule,
+    Receivable,
+    Subscription,
+    Transaction,
+    TransactionPreset,
+    WishlistItem,
+)
 
-_MODELS = (Account, Budget, Category, Transaction, ChatMessage)
+_MODELS = (
+    Account,
+    Budget,
+    Category,
+    Transaction,
+    ChatMessage,
+    Receivable,
+    TransactionPreset,
+    Installment,
+    InstallmentSchedule,
+    Subscription,
+    WishlistItem,
+)
 _TABLE = {
     Account: "accounts",
     Category: "categories",
     Transaction: "transactions",
     Budget: "budgets",
     ChatMessage: "chats",
+    Receivable: "receivables",
+    TransactionPreset: "presets",
+    Installment: "installments",
+    InstallmentSchedule: "installment_schedules",
+    Subscription: "subscriptions",
+    WishlistItem: "wishlist",
 }
 _ACCOUNT_BALANCE_ONLY = {"cached_balance", "balance_updated_at"}
 
@@ -49,6 +80,9 @@ def _stamp_sync(session, flush_context, instances):
             if not getattr(obj, "client_id", None):
                 obj.client_id = str(uuid.uuid4())   # baris web/bot dapat UUID stabil
             obj.updated_at = now
+        elif isinstance(obj, ActivityLog):
+            if not getattr(obj, "client_id", None):
+                obj.client_id = str(uuid.uuid4())
 
     for obj in session.dirty:
         if isinstance(obj, _MODELS):

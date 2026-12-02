@@ -1,4 +1,4 @@
-﻿"""Halaman dompet / akun.
+"""Halaman dompet / akun.
 
 Saldo dompet bersifat dinamis: selalu dihitung dari transaksi, bukan nilai
 tetap saat dompet dibuat. Lihat app/services/wallet.py.

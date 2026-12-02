@@ -10,6 +10,7 @@ Catatan keamanan & desain:
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import date, datetime, time
 from typing import Any, Literal
@@ -37,7 +38,7 @@ from app.models import (
 )
 from app.security import COOKIE_NAME, check_origin, require_user, resolve_session
 from app.services import goals as goals_service
-from app.services import ledger, wallet
+from app.services import ledger, receivables as receivables_service, wallet
 from app.services.dates import TZ, current_period, now_local, to_local, to_utc, today_local
 from app.services.money import format_idr, parse_amount
 from app.templating import templates
@@ -54,6 +55,13 @@ def require_web_api_user(request: Request, db: Session = Depends(get_db)) -> Use
 
 def _validate_base_url(raw: str) -> str:
     cleaned = (raw or "").strip().rstrip("/")
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="URL endpoint wajib diisi")
+    if "://" not in cleaned:
+        if re.match(r"^(localhost|127\.0\.0\.1|\d{1,3}(?:\.\d{1,3}){3})(:\d+)?(\/|$)", cleaned, re.I):
+            cleaned = f"http://{cleaned}"
+        else:
+            cleaned = f"https://{cleaned}"
     parsed = urlparse(cleaned)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise HTTPException(status_code=400, detail="URL endpoint harus memakai http:// atau https://")
@@ -220,6 +228,7 @@ def _build_financial_snapshot(db: Session) -> dict:
     top_expense_cats = ledger.category_totals(db, period, kind="expense", limit=12)
     budgets = ledger.budget_progress(db, period)
     goals = goals_service.goal_progress_list(db)
+    rec_sum = receivables_service.outstanding_summary(db)
 
     recent = db.scalars(
         select(Transaction)
@@ -278,6 +287,12 @@ def _build_financial_snapshot(db: Session) -> dict:
         )
     if not goals:
         lines.append("- (belum ada target tabungan)")
+
+    lines.append("")
+    lines.append(
+        f"HUTANG / TALANGAN AKTIF: {rec_sum['unpaid_receivables_count']} orang · "
+        f"total sisa {format_idr(rec_sum['outstanding_receivables'])}"
+    )
 
     lines.append("")
     lines.append("15 TRANSAKSI TERAKHIR:")
@@ -749,7 +764,7 @@ async def ai_proxy_models(
         headers["Authorization"] = f"Bearer {body.api_key.strip()}"
 
     try:
-        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
             resp = await client.get(target, headers=headers)
     except httpx.RequestError as exc:
         raise HTTPException(status_code=502, detail=f"Gagal menghubungi router AI: {exc}") from None
@@ -846,6 +861,7 @@ async def ai_proxy_chat(
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },
     )

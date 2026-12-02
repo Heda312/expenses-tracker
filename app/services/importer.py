@@ -50,7 +50,7 @@ TIME_FORMATS = ("%H:%M:%S", "%H:%M", "%H.%M")
 # - "Jenis" (transaksi) tidak boleh tertukar dengan "Jenis Dompet".
 # - "Waktu" (jam) dipisah dari "Tanggal" supaya jam tidak hilang.
 COLUMN_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("to_account", ("dompet tujuan", "ke dompet", "tujuan transfer", "to account", "to_account")),
+    ("to_account", ("dompet tujuan", "ke dompet", "tujuan transfer", "to account", "to_account", "to wallet", "destination wallet")),
     ("account_kind", ("jenis dompet", "tipe dompet", "wallet type", "account kind", "account_kind")),
     ("date", ("tanggal", "tgl", "date", "datetime")),
     ("time", ("waktu", "jam", "time", "pukul")),
@@ -126,15 +126,29 @@ def _detect_columns(header: list[str]) -> dict[str, int]:
     def blocked(key: str, name: str) -> bool:
         """True kalau kolom `name` jelas bukan untuk field `key`."""
         if key == "kind":
-            # "Jenis Dompet" adalah jenis dompet, bukan jenis transaksi.
-            return "dompet" in name
+            # "Jenis Dompet" / "Wallet Type" adalah jenis dompet, bukan jenis transaksi.
+            return "dompet" in name or "wallet" in name or "account" in name
         if key == "account":
-            # "Dompet Tujuan" bukan dompet asal.
-            return "tujuan" in name or "asal" in name
+            # "Dompet Tujuan" / "To Wallet" / "Wallet Type" bukan dompet asal.
+            return (
+                "tujuan" in name
+                or "asal" in name
+                or "to " in name
+                or "to_" in name
+                or "destination" in name
+                or "type" in name
+                or "kind" in name
+            )
         if key == "account_kind":
-            return "dompet" not in name
+            return "dompet" not in name and "wallet" not in name and "account" not in name
         if key == "to_account":
-            return "tujuan" not in name and "ke dompet" not in name
+            return (
+                "tujuan" not in name
+                and "ke dompet" not in name
+                and "to " not in name
+                and "to_" not in name
+                and "destination" not in name
+            )
         return False
 
     # Tahap 1: exact match

@@ -16,23 +16,41 @@ from app.main import app
 PAGES = [
     "/",
     "/?period_type=week",
+    "/?range=week&anchor=2026-11-25",
     "/?period_type=month&period=2026-10",
     "/?period_type=year&period=2026",
     "/?period_type=custom&start=2026-01-01&end=2026-01-31",
     "/?period_type=all",
     "/transactions",
+    "/transactions/new?kind=transfer",
     "/transactions?period_type=week",
+    "/transactions?kind=talangan",
     "/transactions?period_type=month&period=2026-10",
     "/transactions?period_type=year&period=2026",
     "/transactions?period_type=custom&start=2026-01-01&end=2026-01-31",
     "/transactions?period_type=all",
+    "/transactions/export.xlsx",
+    "/transactions/export.csv",
     "/accounts",
     "/goals",
+    "/receivables",
     "/categories",
     "/budgets",
+    "/presets",
+    "/installments",
+    "/subscriptions",
+    "/wishlist",
+    "/tags",
+    "/notifications",
+    "/notifications?cat=TX",
+    "/notifications?category=TX",
     "/chats",
     "/settings",
     "/api/categories",
+    "/api/v1/health",
+    "/api/v1/preferences",
+    "/api/v1/notifications/unread-count",
+    "/export/backup.json",
     "/api/web-chat/context",
     "/api/web-chat/sessions",
     "/register",
@@ -76,6 +94,21 @@ def main() -> int:
                 failed += 1
                 print(f"{page:60} -> EXCEPTION {exc}")
                 traceback.print_exc()
+
+        # Verify EN language pass works cleanly without 500s
+        client.post("/language", data={"lang": "en", "next": "/"}, follow_redirects=False)
+        for en_page in ["/", "/transactions", "/receivables", "/settings", "/tags", "/notifications"]:
+            try:
+                r = client.get(en_page, follow_redirects=False)
+                ok = ("Internal Server Error" not in r.text) and r.status_code < 500
+                if not ok:
+                    failed += 1
+                print(f"[EN] {en_page:55} -> {r.status_code} {'OK' if ok else 'FAIL'}")
+            except Exception as exc:  # noqa: BLE001
+                failed += 1
+                print(f"[EN] {en_page:55} -> EXCEPTION {exc}")
+                traceback.print_exc()
+        client.post("/language", data={"lang": "id", "next": "/"}, follow_redirects=False)
 
     print()
     print("RESULT:", "ALL OK" if failed == 0 else f"{failed} halaman gagal")

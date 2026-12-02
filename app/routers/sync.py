@@ -8,7 +8,7 @@ Single-user (kolom user_id tidak ada) — dijaga auth `require_api_auth`. Balas 
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -18,38 +18,30 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import (Account, Budget, Category, ChatMessage, Goal, GoalDeposit,
-                        Transaction, category_color, sync_tombstones, utcnow)
+                        Receivable, Transaction, category_color, sync_tombstones, utcnow)
 from app.routers.api import require_api_auth
 from app.services import cleanup, wallet
-from app.services.dates import TZ, to_local, to_utc
+from app.services.dates import iso_wib, parse_to_utc_naive, to_local
+from app.services.labels import SOURCE_ALLOWED
+from app.services.receivables import normalize_tags, parse_tags, serialize_tags
 
 router = APIRouter(prefix="/api/v1", tags=["sync"])
 
-SOURCE_ALLOWED = {"app", "ai", "web", "bot", "import", "telegram"}
+TX_KINDS = {"expense", "income", "transfer", "receivable", "repayment"}
+RECEIVABLE_STATUSES = {"UNPAID", "PARTIAL", "PAID"}
 
 # ---------------------------------------------------------------------------
 # Helper
 # ---------------------------------------------------------------------------
 
 def _z(dt: datetime | None) -> str | None:
-    """UTC naive dari DB -> 'YYYY-MM-DDTHH:MM:SSZ' (cursor/LWW klien berbasis detik)."""
-    if dt is None:
-        return None
-    return dt.replace(tzinfo=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """UTC naive dari DB -> 'YYYY-MM-DDTHH:MM:SS+07:00' (WIB presisi detik)."""
+    return iso_wib(dt)
 
 
 def _in_utc(value: str | None) -> datetime:
-    """ISO klien (ber-offset +07:00 / Z / naive) -> UTC naive untuk disimpan/dibandingkan."""
-    if not value:
-        return utcnow()
-    raw = value.strip().replace("Z", "+00:00")
-    try:
-        dt = datetime.fromisoformat(raw)
-    except ValueError:
-        return utcnow()
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=TZ)
-    return to_utc(dt)
+    """ISO klien (+07:00 / Z / naive) -> UTC naive untuk disimpan/dibandingkan."""
+    return parse_to_utc_naive(value)
 
 
 def _find(model, local_id: str, db: Session):
@@ -70,6 +62,7 @@ class CategoryChange(BaseModel):
     model_config = ConfigDict(extra="ignore")
     local_id: str; name: str; kind: str
     color: str | None = None; sort_order: int = 0
+    is_fixed: bool | None = None
     updated_at: str; deleted: bool = False
 
 class TxChange(BaseModel):
@@ -81,6 +74,9 @@ class TxChange(BaseModel):
     merchant: str | None = None; note: str | None = None
     occurred_at: str; status: str = "confirmed"
     source: str | None = None
+    parent_local_id: str | None = None
+    tags: list[str] | str | None = None
+    is_fixed_override: bool | None = None
     updated_at: str; deleted: bool = False
 
 class BudgetChange(BaseModel):
@@ -98,6 +94,19 @@ class ChatChange(BaseModel):
     updated_at: str
     deleted: bool = False
 
+class ReceivableChange(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    local_id: str
+    transaction_local_id: str
+    debtor_name: str
+    total_amount: int
+    paid_amount: int = 0
+    status: str = "UNPAID"
+    note: str | None = None
+    created_at: str | None = None
+    updated_at: str
+    deleted: bool = False
+
 class SyncPushRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     accounts: List[AccountChange] = []
@@ -105,16 +114,24 @@ class SyncPushRequest(BaseModel):
     transactions: List[TxChange] = []
     budgets: List[BudgetChange] = []
     chats: List[ChatChange] = []
+    receivables: List[ReceivableChange] = []
 
 
 # ---------------------------------------------------------------------------
-# A) POST /sync  (PUSH)  — urut FK-safe: akun/kategori -> transaksi -> budget -> hard-delete -> chat
+# A) POST /sync  (PUSH)  — urut FK-safe: akun/kategori -> transaksi -> budget -> hard-delete -> chat -> receivables
 # ---------------------------------------------------------------------------
 
 @router.post("/sync")
 def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
               _auth=Depends(require_api_auth)):
-    res: dict = {"accounts": [], "categories": [], "transactions": [], "budgets": [], "chats": []}
+    res: dict = {
+        "accounts": [],
+        "categories": [],
+        "transactions": [],
+        "budgets": [],
+        "chats": [],
+        "receivables": [],
+    }
 
     def echo(bucket: str, local_id: str, row=None, server_id: int | None = None):
         res[bucket].append({
@@ -152,14 +169,23 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
             if row is not None:
                 row.client_id = c.local_id
         if row is None:
-            row = Category(client_id=c.local_id, name=c.name[:60], kind=c.kind,
-                           color=c.color or category_color(c.name))
+            row = Category(
+                client_id=c.local_id,
+                name=c.name[:60],
+                kind=c.kind,
+                color=c.color or category_color(c.name),
+                is_fixed=(bool(c.is_fixed) if (c.kind == "expense" and c.is_fixed is not None) else None),
+            )
             db.add(row)
         else:
             row.name, row.kind = c.name[:60], c.kind
             if c.color:
                 row.color = c.color
             row.sort_order = c.sort_order
+            if row.kind != "expense":
+                row.is_fixed = None
+            elif c.is_fixed is not None:
+                row.is_fixed = bool(c.is_fixed)
         db.flush()
         echo("categories", c.local_id, row)
 
@@ -172,6 +198,7 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
         if t.deleted:
             if row is not None:
                 row.deleted_at = utcnow(); row.status = "rejected"
+                db.flush()
             echo("transactions", t.local_id, row)
             continue
         account_id = acc_pk.get(t.account_local_id)
@@ -179,16 +206,23 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
             account_id = wallet.ensure_default_account(db).id
         if row is None:
             row = Transaction(client_id=t.local_id); db.add(row)
-        row.kind = t.kind
+        kind_val = (t.kind or "expense").strip().lower()
+        row.kind = kind_val if kind_val in TX_KINDS else "expense"
         row.amount = int(t.amount)
         row.account_id = account_id
-        row.to_account_id = acc_pk.get(t.to_account_local_id) if t.kind == "transfer" else None
-        row.category_id = cat_pk.get(t.category_local_id) if t.kind != "transfer" else None
+        row.to_account_id = acc_pk.get(t.to_account_local_id) if row.kind == "transfer" else None
+        row.category_id = cat_pk.get(t.category_local_id) if row.kind != "transfer" else None
         row.merchant, row.note = t.merchant, t.note
         row.occurred_at = _in_utc(t.occurred_at)
         row.status = t.status or "confirmed"
         src = (t.source or "").strip().lower()
         row.source = src if src in SOURCE_ALLOWED else "app"
+        row.parent_local_id = (t.parent_local_id or "").strip()[:64] or None
+        row.tags = serialize_tags(normalize_tags(t.tags))
+        if row.kind != "expense":
+            row.is_fixed_override = None
+        elif "is_fixed_override" in t.model_fields_set:
+            row.is_fixed_override = t.is_fixed_override
         row.deleted_at = None
         db.flush()
         echo("transactions", t.local_id, row)
@@ -238,6 +272,7 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
         if m.deleted:
             if row is not None:
                 row.deleted_at = utcnow()
+                db.flush()
             echo("chats", m.local_id, row)
             continue
         if row is None:
@@ -250,6 +285,39 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db),
         row.deleted_at = None
         db.flush()
         echo("chats", m.local_id, row)
+
+    # 6) RECEIVABLES (Mode Talangan & Piutang; upsert by client_id; soft delete native).
+    for r in payload.receivables:
+        row = _find(Receivable, r.local_id, db)
+        if r.deleted:
+            if row is not None:
+                row.deleted_at = utcnow()
+                db.flush()
+            echo("receivables", r.local_id, row)
+            continue
+        if row is None:
+            row = Receivable(
+                client_id=r.local_id,
+                created_at=_in_utc(r.created_at) if r.created_at else utcnow(),
+            )
+            db.add(row)
+        row.transaction_local_id = r.transaction_local_id
+        row.debtor_name = (r.debtor_name or "").strip()[:120] or "Teman"
+        row.total_amount = int(r.total_amount or 0)
+        row.paid_amount = int(r.paid_amount or 0)
+        st = (r.status or "").strip().upper()
+        if st not in RECEIVABLE_STATUSES:
+            if row.paid_amount >= row.total_amount and row.total_amount > 0:
+                st = "PAID"
+            elif row.paid_amount > 0:
+                st = "PARTIAL"
+            else:
+                st = "UNPAID"
+        row.status = st
+        row.note = r.note
+        row.deleted_at = None
+        db.flush()
+        echo("receivables", r.local_id, row)
 
     db.commit()
     wallet.sync_balances(db)                              # jaga cache saldo (sama seperti endpoint lain)
@@ -274,7 +342,14 @@ def sync_pull(since: str = Query(""), db: Session = Depends(get_db),
             q = q.where(model.updated_at >= start)       # `>=` = tak pernah melewatkan write sedetik
         return db.scalars(q.order_by(model.updated_at, model.id)).all()
 
-    out: dict = {"accounts": [], "categories": [], "transactions": [], "budgets": [], "chats": []}
+    out: dict = {
+        "accounts": [],
+        "categories": [],
+        "transactions": [],
+        "budgets": [],
+        "chats": [],
+        "receivables": [],
+    }
     stamps: list[datetime] = []
 
     for a in changed(Account):
@@ -285,7 +360,7 @@ def sync_pull(since: str = Query(""), db: Session = Depends(get_db),
     for c in changed(Category):
         stamps.append(c.updated_at)
         out["categories"].append(dict(local_id=c.client_id, server_id=c.id, name=c.name, kind=c.kind,
-            color=c.color, sort_order=c.sort_order, updated_at=_z(c.updated_at), deleted=False))
+            color=c.color, sort_order=c.sort_order, is_fixed=c.is_fixed, updated_at=_z(c.updated_at), deleted=False))
     for t in changed(Transaction):
         stamps.append(t.updated_at)
         out["transactions"].append(dict(local_id=t.client_id, server_id=t.id, kind=t.kind, amount=t.amount,
@@ -293,7 +368,11 @@ def sync_pull(since: str = Query(""), db: Session = Depends(get_db),
             category_local_id=cat_cid.get(t.category_id), merchant=t.merchant, note=t.note,
             occurred_at=_z(t.occurred_at),
             occurred_at_local=to_local(t.occurred_at).isoformat() if t.occurred_at else None,
-            status=t.status, source=t.source, created_at=_z(t.created_at),
+            status=t.status, source=t.source,
+            parent_local_id=t.parent_local_id,
+            tags=parse_tags(t.tags),
+            is_fixed_override=t.is_fixed_override,
+            created_at=_z(t.created_at),
             updated_at=_z(t.updated_at), deleted=t.deleted_at is not None))
     for b in changed(Budget):
         stamps.append(b.updated_at)
@@ -305,6 +384,13 @@ def sync_pull(since: str = Query(""), db: Session = Depends(get_db),
         out["chats"].append(dict(local_id=m.client_id, server_id=m.id, session_id=m.session_id,
             role=m.role, content=m.content, created_at=_z(m.created_at),
             updated_at=_z(m.updated_at), deleted=m.deleted_at is not None))
+    for r in changed(Receivable):
+        stamps.append(r.updated_at)
+        out["receivables"].append(dict(local_id=r.client_id, server_id=r.id,
+            transaction_local_id=r.transaction_local_id,
+            debtor_name=r.debtor_name, total_amount=r.total_amount, paid_amount=r.paid_amount,
+            status=r.status, note=r.note, created_at=_z(r.created_at),
+            updated_at=_z(r.updated_at), deleted=r.deleted_at is not None))
 
     # tombstone: hard-delete dompet/kategori/budget/tx dirambatkan sebagai {local_id, deleted:true}.
     tomb_q = select(sync_tombstones.c.entity, sync_tombstones.c.client_id,

@@ -3,6 +3,20 @@
 Semua perubahan penting pada Catat didokumentasikan di file ini.
 Format mengikuti Keep a Changelog dan project mengikuti Semantic Versioning.
 
+## [2.2.0] - 2026-11-27
+
+### Added
+- **Multi-Bahasa (`ID` & `EN`)**: Sistem lokalisasi dwibahasa (`app/i18n.py`) berbasis cookie `catat_lang`, `app_settings['language']`, dan deteksi `Accept-Language` awal, dilengkapi switcher `ID | EN` di halaman Login/Daftar dan Pengaturan.
+- **Multi-Mata Uang (8 Mata Uang)**: Dukungan penuh format tampilan untuk `IDR`, `USD`, `SGD`, `MYR`, `EUR`, `GBP`, `JPY`, dan `AUD` beserta format ringkas dan masker Privacy Blur di Web & JS.
+- **Preferensi Terpadu (`/api/v1/preferences` & `/settings/appearance`)**: Sinkronisasi `cycle_start_day`, `language`, dan `currency_code`.
+- **Migrasi `b10_v2_2_0_public_release`**: Seed preferensi default dan 4 composite index performa pada tabel `transactions`.
+
+### Changed
+- **Standardisasi Istilah**: Istilah *Piutang Talangan* diseragamkan menjadi **Hutang / Talangan** (`Debts / Loans`) di seluruh UI web, alert, dan laporan ekspor (tetap kompatibel mundur dengan tabel `receivables` dan rute `/receivables`).
+- **Restrukturisasi `/settings` menjadi 6 Grup Kartu**: *Umum & Tampilan*, *Keuangan*, *Privasi & Keamanan*, *Data & Cadangan*, *Fitur Lanjutan*, dan *Bantuan & Tentang*.
+- **De-branding & Generalisasi**: Menghapus referensi personal/router spesifik dan menambahkan empty-state CTA di Beranda, Transaksi, Dompet, dan Budget.
+- **Performa & Micro-Interactions**: Paginasi `/transactions` 50 per halaman, debounce pencarian 250ms, serta transisi CSS ringan yang menghormati `prefers-reduced-motion`.
+
 ## [1.5.0] - 2026-11-24
 
 ### Added
@@ -105,5 +119,5 @@ Format mengikuti Keep a Changelog dan project mengikuti Semantic Versioning.
 - Release awal web dashboard dan Telegram bot.
 - SQLite, OCR struk, parsing transaksi, budget, dan export laporan.
 
-[1.2.0]: https://github.com/Heda312/expenses-tracker/releases/tag/v1.2.0
-[1.1.0]: https://github.com/Heda312/expenses-tracker/releases/tag/v1.1.0
+[1.2.0]: https://github.com/<your-username>/expenses-tracker/releases/tag/v1.2.0
+[1.1.0]: https://github.com/<your-username>/expenses-tracker/releases/tag/v1.1.0

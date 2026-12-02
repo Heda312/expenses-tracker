@@ -1,7 +1,7 @@
 {# Filter periode standar. Konteks: period, period_tabs, prev_url, next_url,
    custom_start, custom_end, filter_action, extra_params. #}
 <div class="period-bar">
-  <div class="period-tabs" role="tablist" aria-label="Jenis periode">
+  <div class="period-tabs" role="tablist" aria-label="{{ tr('Jenis periode', 'Period type') }}">
     {% for tab in period_tabs %}
       <a class="period-tab {% if tab.active %}active{% endif %}" href="{{ tab.url }}" role="tab"
          aria-selected="{{ 'true' if tab.active else 'false' }}">{{ tab.label }}</a>
@@ -9,9 +9,9 @@
   </div>
 
   <div class="period-nav">
-    {% if prev_url %}<a class="btn btn-icon" href="{{ prev_url }}" aria-label="Periode sebelumnya">&lsaquo;</a>{% endif %}
+    {% if prev_url %}<a class="btn btn-icon" href="{{ prev_url }}" aria-label="{{ tr('Periode sebelumnya', 'Previous period') }}">&lsaquo;</a>{% endif %}
     <span class="pill">{{ period.label }}</span>
-    {% if next_url %}<a class="btn btn-icon" href="{{ next_url }}" aria-label="Periode berikutnya">&rsaquo;</a>{% endif %}
+    {% if next_url %}<a class="btn btn-icon" href="{{ next_url }}" aria-label="{{ tr('Periode berikutnya', 'Next period') }}">&rsaquo;</a>{% endif %}
   </div>
 </div>
 
@@ -22,13 +22,13 @@
       <input type="hidden" name="{{ key }}" value="{{ value }}">
     {% endfor %}
     <div class="field">
-      <label for="period-start">Dari tanggal</label>
+      <label for="period-start">{{ tr('Dari tanggal', 'From date') }}</label>
       <input id="period-start" type="date" name="start" value="{{ custom_start }}" required>
     </div>
     <div class="field">
-      <label for="period-end">Sampai tanggal</label>
+      <label for="period-end">{{ tr('Sampai tanggal', 'To date') }}</label>
       <input id="period-end" type="date" name="end" value="{{ custom_end }}" required>
     </div>
-    <button class="btn btn-primary" type="submit">Terapkan</button>
+    <button class="btn btn-primary" type="submit">{{ tr('Terapkan', 'Apply') }}</button>
   </form>
 {% endif %}

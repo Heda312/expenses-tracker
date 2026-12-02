@@ -1,25 +1,26 @@
-"""Format export CSV transaksi (round-trip).
-
-Desain:
-- Export HANYA berisi transaksi. Tidak ada export/import dompet terpisah.
-- Dompet dibuat otomatis saat import, berdasarkan nama dompet yang muncul di
-  transaksi.
-- Jenis dompet (tunai / bank / e-wallet) ikut ditulis di kolom "Jenis Dompet"
-  supaya tidak hilang. Kalau kolom itu kosong, jenis ditebak dari nama dompet
-  (lihat wallet.guess_kind).
-- Tanggal dan jam ditulis di kolom terpisah ("Tanggal" + "Waktu") dan
-  dibaca kembali oleh importer, supaya jam transaksi tidak hilang.
-"""
+"""Format export CSV transaksi (round-trip, dwibahasa ID & EN)."""
 
 from __future__ import annotations
 
 import csv
 from io import StringIO
 
+from app.i18n import current_lang, normalize_lang
+
 KIND_LABEL = {
     "expense": "Pengeluaran",
     "income": "Pemasukan",
     "transfer": "Transfer",
+    "receivable": "Hutang / Talangan",
+    "repayment": "Pelunasan",
+}
+
+KIND_LABEL_EN = {
+    "expense": "Expense",
+    "income": "Income",
+    "transfer": "Transfer",
+    "receivable": "Debt / Loan",
+    "repayment": "Repayment",
 }
 
 # Urutan kolom: kolom yang dikenali importer lebih dulu, lalu kolom informasi.
@@ -37,6 +38,24 @@ TRANSACTION_HEADERS = [
     "Status",
     "Sumber",
     "Reference ID",
+    "Tag",
+]
+
+TRANSACTION_HEADERS_EN = [
+    "Date",
+    "Time",
+    "Type",
+    "Amount",
+    "Category",
+    "Merchant",
+    "Wallet",
+    "Wallet Type",
+    "To Wallet",
+    "Note",
+    "Status",
+    "Source",
+    "Reference ID",
+    "Tags",
 ]
 
 
@@ -55,18 +74,22 @@ def _clean(value) -> str:
     return text
 
 
-def build_transaction_csv(rows: list[dict]) -> StringIO:
+def build_transaction_csv(rows: list[dict], lang: str | None = None) -> StringIO:
     """CSV transaksi yang kompatibel dengan importer (termasuk jam)."""
+    active_lang = (normalize_lang(lang) or current_lang()).lower()
+    headers = TRANSACTION_HEADERS_EN if active_lang == "en" else TRANSACTION_HEADERS
+    kinds = KIND_LABEL_EN if active_lang == "en" else KIND_LABEL
+
     output = StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(TRANSACTION_HEADERS)
+    writer.writerow(headers)
 
     for row in rows:
         writer.writerow(
             [
                 row.get("date", ""),
                 row.get("time", ""),
-                KIND_LABEL.get(row.get("kind", ""), row.get("kind", "")),
+                kinds.get(row.get("kind", ""), row.get("kind", "")),
                 row.get("amount", 0),
                 _clean(row.get("category")),
                 _clean(row.get("merchant")),
@@ -77,6 +100,7 @@ def build_transaction_csv(rows: list[dict]) -> StringIO:
                 row.get("status", "confirmed"),
                 row.get("source", ""),
                 row.get("id", ""),
+                _clean(row.get("tags")),
             ]
         )
 

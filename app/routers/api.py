@@ -27,8 +27,9 @@ from app.db import get_db
 from app.models import Account, Category, Transaction, category_color, utcnow
 from app.security import COOKIE_NAME, resolve_session
 from app.services import cleanup, importer, ledger, wallet
-from app.services.dates import TZ, to_local, to_utc
+from app.services.dates import TZ, iso_wib, to_local, to_utc
 from app.services.money import parse_amount
+from app.services.receivables import parse_tags
 
 router = APIRouter(prefix="/api/v1", tags=["hermes"])
 
@@ -79,7 +80,7 @@ def _parse_dt(value) -> datetime:
 
 
 class TransactionCreate(BaseModel):
-    kind: Literal["expense", "income", "transfer"] = "expense"
+    kind: Literal["expense", "income", "transfer", "receivable", "repayment"] = "expense"
     amount: int = Field(gt=0)
     account_id: int | None = None
     account: str | None = None
@@ -108,7 +109,7 @@ class TransactionCreate(BaseModel):
 
 
 class TransactionUpdate(BaseModel):
-    kind: Literal["expense", "income", "transfer"] | None = None
+    kind: Literal["expense", "income", "transfer", "receivable", "repayment"] | None = None
     amount: int | None = None
     account_id: int | None = None
     account: str | None = None
@@ -225,6 +226,8 @@ def _transaction_json(transaction: Transaction) -> dict:
         "occurred_at_local": to_local(transaction.occurred_at).isoformat(),
         "status": transaction.status,
         "source": transaction.source,
+        "parent_local_id": transaction.parent_local_id,
+        "tags": parse_tags(transaction.tags),
         "deleted_at": transaction.deleted_at.isoformat() if transaction.deleted_at else None,
         "created_at": transaction.created_at.isoformat() if transaction.created_at else None,
         "updated_at": transaction.updated_at.isoformat() if transaction.updated_at else None,
@@ -306,7 +309,12 @@ def _sync_wallet_response(db: Session) -> list[dict]:
 
 @router.get("/health")
 def api_health():
-    return {"status": "ok", "app": settings.app_name, "time": utcnow().isoformat()}
+    return {
+        "status": "ok",
+        "app": settings.app_name,
+        "version": settings.app_version,
+        "time": iso_wib(utcnow()),
+    }
 
 
 @router.get("/summary")
@@ -612,7 +620,7 @@ def api_list_transactions(
         )
     if category_id:
         conditions.append(Transaction.category_id == category_id)
-    if kind in ("expense", "income", "transfer"):
+    if kind in ("expense", "income", "transfer", "receivable", "repayment"):
         conditions.append(Transaction.kind == kind)
     if status in ("pending", "confirmed", "rejected"):
         conditions.append(Transaction.status == status)

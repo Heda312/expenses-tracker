@@ -1,165 +1,170 @@
 {% extends "base.html" %}
-{% block title %}Dompet · {{ app_name }}{% endblock %}
+{% block title %}{{ tr('Dompet', 'Wallets') }} · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Dompet</h1>
-    <p class="muted">Saldo dihitung otomatis dari transaksi aktif</p>
+    <h1>{{ tr('Dompet', 'Wallets') }}</h1>
+    <p class="muted">{{ tr('Saldo dihitung otomatis dari transaksi aktif', 'Balances are computed automatically from active transactions') }}</p>
   </div>
-  <form method="post" action="/accounts/sync" class="inline-form">
-    <button class="btn btn-sm btn-ghost" type="submit">Sinkronkan saldo</button>
-  </form>
 </div>
 
 <div class="card wallet-summary-banner">
   <div>
-    <span class="kpi-label"><i class="dot" style="background: var(--live)"></i> TOTAL SALDO</span>
-    <strong class="kpi-value">{{ format_idr(total_balance) }}</strong>
+    <span class="kpi-label"><i class="dot" style="background: var(--live)"></i> {{ tr('TOTAL SALDO', 'TOTAL BALANCE') }}</span>
+    <strong class="kpi-value money-value">{{ format_currency(total_balance) }}</strong>
   </div>
   <div class="muted">
-    {{ accounts|rejectattr('archived')|list|length }} dompet aktif
+    {{ accounts|rejectattr('archived')|list|length }} {{ tr('dompet aktif', 'active wallets') }}
     {% set archived_len = accounts|selectattr('archived')|list|length %}
-    {% if archived_len %} · {{ archived_len }} diarsipkan{% endif %}
+    {% if archived_len %} · {{ archived_len }} {{ tr('diarsipkan', 'archived') }}{% endif %}
   </div>
 </div>
 
 <section class="grid-2">
   <div class="stack">
-    {% for account in accounts %}
-      {% set detail = details.get(account.id) %}
-      {% set goal_name = goal_by_account_cid.get(account.client_id) if account.client_id else None %}
-      <div class="card account-card {% if account.archived %}is-archived{% endif %}">
-        <div class="account-head">
-          <div>
-            <div class="cell-title-wrap">
-              <span class="cell-title">{{ account.name }}</span>
-              <span class="badge">
-                {% if account.kind == 'cash' %}Tunai{% elif account.kind == 'bank' %}Bank{% else %}E-Wallet{% endif %}
-              </span>
+    {% if accounts %}
+      {% for account in accounts %}
+        {% set detail = details.get(account.id) %}
+        {% set goal_name = goal_by_account_cid.get(account.client_id) if account.client_id else None %}
+        <div class="card account-card {% if account.archived %}is-archived{% endif %}">
+          <div class="account-head">
+            <div>
+              <div class="cell-title-wrap">
+                <span class="cell-title">{{ account.name }}</span>
+                <span class="badge">
+                  {% if account.kind == 'cash' %}{{ tr('Tunai', 'Cash') }}{% elif account.kind == 'bank' %}Bank{% else %}E-Wallet{% endif %}
+                </span>
+                {% if goal_name %}
+                  <span class="badge-target" title="{{ tr('Tertambat ke target', 'Linked to goal') }} {{ goal_name }}">{{ tr('Dompet Target Tabungan', 'Savings Goal Wallet') }}</span>
+                {% endif %}
+                {% if account.archived %}
+                  <span class="badge badge-off">{{ tr('Diarsipkan', 'Archived') }}</span>
+                {% endif %}
+              </div>
               {% if goal_name %}
-                <span class="badge-target" title="Tertambat ke target {{ goal_name }}">Dompet Target Tabungan</span>
-              {% endif %}
-              {% if account.archived %}
-                <span class="badge badge-off">Diarsipkan</span>
+                <div class="cell-sub">{{ tr('Target', 'Goal') }}: {{ goal_name }}</div>
               {% endif %}
             </div>
-            {% if goal_name %}
-              <div class="cell-sub">Target: {{ goal_name }}</div>
-            {% endif %}
+            <div class="account-balance num money-value">{{ format_currency(balances.get(account.id, 0)) }}</div>
           </div>
-          <div class="account-balance num">{{ format_idr(balances.get(account.id, 0)) }}</div>
-        </div>
 
-        {% if detail %}
-          <div class="account-flow">
-            <span class="cell-sub">
-              Masuk {{ format_idr(detail.income + detail.transfer_in) }}
-              &middot; Keluar {{ format_idr(detail.expense + detail.transfer_out) }}
-              &middot; {{ detail.transaction_count }} transaksi
-            </span>
-            <span class="cell-sub">
-              Saldo awal {{ format_idr(detail.opening_balance) }}
-              {% if detail.balance_updated_at %}
-                &middot; sync {{ format_dt(detail.balance_updated_at) }}
-              {% endif %}
-            </span>
-          </div>
-        {% endif %}
+          {% if detail %}
+            <div class="account-flow">
+              <span class="cell-sub money-value">
+                {{ tr('Masuk', 'In') }} {{ format_currency(detail.income + detail.transfer_in) }}
+                &middot; {{ tr('Keluar', 'Out') }} {{ format_currency(detail.expense + detail.transfer_out) }}
+                &middot; {{ detail.transaction_count }} {{ tr('transaksi', 'transactions') }}
+              </span>
+              <span class="cell-sub money-value">
+                {{ tr('Saldo awal', 'Opening balance') }} {{ format_currency(detail.opening_balance) }}
+                {% if detail.balance_updated_at %}
+                  &middot; sync {{ format_dt(detail.balance_updated_at) }}
+                {% endif %}
+              </span>
+            </div>
+          {% endif %}
 
-        <form method="post" action="/accounts/{{ account.id }}/update" class="form-grid">
-          <div class="form-row">
-            <div class="field">
-              <label for="name-{{ account.id }}">Nama</label>
-              <input id="name-{{ account.id }}" name="name" value="{{ account.name }}" maxlength="80" required>
+          <form method="post" action="/accounts/{{ account.id }}/update" class="form-grid">
+            <div class="form-row">
+              <div class="field">
+                <label for="name-{{ account.id }}">{{ tr('Nama', 'Name') }}</label>
+                <input id="name-{{ account.id }}" name="name" value="{{ account.name }}" maxlength="80" required>
+              </div>
+              <div class="field">
+                <label for="kind-{{ account.id }}">{{ tr('Jenis', 'Type') }}</label>
+                <select id="kind-{{ account.id }}" name="kind">
+                  <option value="cash" {% if account.kind == 'cash' %}selected{% endif %}>{{ tr('Tunai', 'Cash') }}</option>
+                  <option value="bank" {% if account.kind == 'bank' %}selected{% endif %}>Bank</option>
+                  <option value="ewallet" {% if account.kind == 'ewallet' %}selected{% endif %}>E-Wallet</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="balance-{{ account.id }}">{{ tr('Saldo awal', 'Opening balance') }}</label>
+                <input id="balance-{{ account.id }}" name="opening_balance" value="{{ account.opening_balance }}" inputmode="numeric">
+              </div>
             </div>
-            <div class="field">
-              <label for="kind-{{ account.id }}">Jenis</label>
-              <select id="kind-{{ account.id }}" name="kind">
-                <option value="cash" {% if account.kind == 'cash' %}selected{% endif %}>Tunai</option>
-                <option value="bank" {% if account.kind == 'bank' %}selected{% endif %}>Bank</option>
-                <option value="ewallet" {% if account.kind == 'ewallet' %}selected{% endif %}>E-Wallet</option>
-              </select>
+            <div class="row-actions">
+              <button class="btn btn-sm" type="submit">{{ tr('Simpan', 'Save') }}</button>
             </div>
-            <div class="field">
-              <label for="balance-{{ account.id }}">Saldo awal</label>
-              <input id="balance-{{ account.id }}" name="opening_balance" value="{{ account.opening_balance }}" inputmode="numeric">
-            </div>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-sm" type="submit">Simpan</button>
-          </div>
-        </form>
-
-        <div class="row-actions">
-          <form method="post" action="/accounts/{{ account.id }}/archive" class="inline-form">
-            <button class="btn btn-sm btn-ghost" type="submit">
-              {% if account.archived %}Aktifkan kembali{% else %}Arsipkan{% endif %}
-            </button>
           </form>
-        </div>
 
-        {% set active_count = active_counts.get(account.id, 0) %}
-        <details class="danger-zone">
-          <summary class="btn btn-sm btn-ghost btn-danger">Hapus</summary>
-          <div class="danger-zone-panel">
-            {% if active_count %}
-              <p class="cell-sub">
-                Dompet ini masih dipakai <strong>{{ active_count }} transaksi aktif</strong>.
-                Hapus transaksinya dulu, atau pindahkan ke dompet lain.
-              </p>
-              <p class="cell-sub">
-                Kalau tetap dihapus, {{ active_count }} transaksi tersebut ikut terhapus permanen
-                dan laporan bulan terkait akan berubah.
-              </p>
-              <form method="post" action="/accounts/{{ account.id }}/delete">
-                <input type="hidden" name="force" value="1">
-                <button class="btn btn-sm btn-danger" type="submit">
-                  Hapus dompet + {{ active_count }} transaksi
-                </button>
-              </form>
-            {% else %}
-              <p class="cell-sub">
-                Tidak ada transaksi aktif. Dompet akan dihapus; riwayat transaksi yang
-                sudah dihapus sebelumnya ikut dibersihkan.
-              </p>
-              <form method="post" action="/accounts/{{ account.id }}/delete">
-                <button class="btn btn-sm btn-danger" type="submit">Hapus dompet</button>
-              </form>
-            {% endif %}
+          <div class="row-actions">
+            <form method="post" action="/accounts/{{ account.id }}/archive" class="inline-form">
+              <button class="btn btn-sm btn-ghost" type="submit">
+                {% if account.archived %}{{ tr('Aktifkan kembali', 'Restore') }}{% else %}{{ tr('Arsipkan', 'Archive') }}{% endif %}
+              </button>
+            </form>
           </div>
-        </details>
+
+          {% set active_count = active_counts.get(account.id, 0) %}
+          <details class="danger-zone">
+            <summary class="btn btn-sm btn-ghost btn-danger">{{ tr('Hapus', 'Delete') }}</summary>
+            <div class="danger-zone-panel">
+              {% if active_count %}
+                <p class="cell-sub">
+                  {{ tr('Dompet ini masih dipakai', 'This wallet is still used by') }} <strong>{{ active_count }} {{ tr('transaksi aktif', 'active transactions') }}</strong>.
+                  {{ tr('Hapus transaksinya dulu, atau pindahkan ke dompet lain.', 'Delete those transactions first or move them to another wallet.') }}
+                </p>
+                <p class="cell-sub">
+                  {{ tr('Kalau tetap dihapus, ' ~ active_count ~ ' transaksi tersebut ikut terhapus permanen dan laporan bulan terkait akan berubah.', 'If force-deleted, those ' ~ active_count ~ ' transactions will be permanently deleted.') }}
+                </p>
+                <form method="post" action="/accounts/{{ account.id }}/delete">
+                  <input type="hidden" name="force" value="1">
+                  <button class="btn btn-sm btn-danger" type="submit">
+                    {{ tr('Hapus dompet + ' ~ active_count ~ ' transaksi', 'Delete wallet + ' ~ active_count ~ ' transactions') }}
+                  </button>
+                </form>
+              {% else %}
+                <p class="cell-sub">
+                  {{ tr('Tidak ada transaksi aktif. Dompet akan dihapus; riwayat transaksi yang sudah dihapus sebelumnya ikut dibersihkan.', 'No active transactions. Wallet and previously soft-deleted history will be removed.') }}
+                </p>
+                <form method="post" action="/accounts/{{ account.id }}/delete">
+                  <button class="btn btn-sm btn-danger" type="submit">{{ tr('Hapus dompet', 'Delete wallet') }}</button>
+                </form>
+              {% endif %}
+            </div>
+          </details>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="card">
+        <div class="empty">
+          <strong>{{ tr('Belum ada dompet', 'No wallets yet') }}</strong>
+          <p>{{ tr('Buat dompet pertama (tunai, rekening bank, atau e-wallet) untuk mulai mencatat.', 'Create your first wallet (cash, bank, or e-wallet) to begin tracking.') }}</p>
+          <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('new-name').focus()" style="margin-top:10px;">{{ tr('Buat Dompet Pertama', 'Create First Wallet') }}</button>
+        </div>
       </div>
-    {% endfor %}
+    {% endif %}
   </div>
 
   <div class="card">
     <div class="card-head">
       <div>
-        <h2 class="card-title">Tambah dompet</h2>
-        <p class="card-sub">Tunai, rekening bank, atau e-wallet</p>
+        <h2 class="card-title">{{ tr('Tambah dompet', 'Add wallet') }}</h2>
+        <p class="card-sub">{{ tr('Tunai, rekening bank, atau e-wallet', 'Cash, bank account, or e-wallet') }}</p>
       </div>
     </div>
 
     <form method="post" action="/accounts/create" class="form-grid">
       <div class="field">
-        <label for="new-name">Nama</label>
-        <input id="new-name" name="name" maxlength="80" placeholder="BCA" required>
+        <label for="new-name">{{ tr('Nama', 'Name') }}</label>
+        <input id="new-name" name="name" maxlength="80" placeholder="{{ tr('Contoh: BCA / Cash', 'e.g. Main Bank / Cash') }}" required>
       </div>
       <div class="field">
-        <label for="new-kind">Jenis</label>
+        <label for="new-kind">{{ tr('Jenis', 'Type') }}</label>
         <select id="new-kind" name="kind">
-          <option value="cash">Tunai</option>
+          <option value="cash">{{ tr('Tunai', 'Cash') }}</option>
           <option value="bank">Bank</option>
           <option value="ewallet">E-Wallet</option>
         </select>
       </div>
       <div class="field">
-        <label for="new-balance">Saldo awal</label>
+        <label for="new-balance">{{ tr('Saldo awal', 'Opening balance') }}</label>
         <input id="new-balance" name="opening_balance" value="0" inputmode="numeric">
-        <span class="hint">Saldo berjalan tetap mengikuti transaksi.</span>
+        <span class="hint">{{ tr('Saldo berjalan tetap mengikuti transaksi.', 'Running balance always follows transactions.') }}</span>
       </div>
-      <button class="btn btn-primary" type="submit">Tambah</button>
+      <button class="btn btn-primary" type="submit">{{ tr('Tambah', 'Add') }}</button>
     </form>
   </div>
 </section>

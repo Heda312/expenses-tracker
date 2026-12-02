@@ -1,21 +1,27 @@
 {% extends "base.html" %}
-{% block title %}Kategori · {{ app_name }}{% endblock %}
+{% block title %}{{ tr('Kategori', 'Categories') }} · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Kategori</h1>
-    <p class="muted">Kelola kategori pengeluaran dan pemasukan</p>
+    <h1>{{ tr('Kategori', 'Categories') }}</h1>
+    <p class="muted">{{ tr('Kelola kategori pengeluaran dan pemasukan', 'Manage expense and income categories') }}</p>
   </div>
   <div class="row-actions">
-    <button class="btn btn-primary" type="button" onclick="showAddModal()">Tambah Kategori</button>
+    <button class="btn btn-primary" type="button" onclick="showAddModal()">{{ tr('Tambah Kategori', 'Add Category') }}</button>
   </div>
 </div>
+
+<section class="card" style="margin-bottom: 16px;">
+  <div class="filter-bar">
+    <input type="search" id="cat-search" placeholder="{{ tr('Cari kategori...', 'Search categories...') }}" autocomplete="off">
+  </div>
+</section>
 
 <div class="categories-container">
   <div class="category-section">
     <div class="section-header">
-      <h2>Pengeluaran</h2>
+      <h2>{{ tr('Pengeluaran', 'Expenses') }}</h2>
       <span class="badge" id="expense-count">0</span>
     </div>
     <div id="expense-categories" class="categories-list"></div>
@@ -23,7 +29,7 @@
 
   <div class="category-section">
     <div class="section-header">
-      <h2>Pemasukan</h2>
+      <h2>{{ tr('Pemasukan', 'Income') }}</h2>
       <span class="badge" id="income-count">0</span>
     </div>
     <div id="income-categories" class="categories-list"></div>
@@ -33,37 +39,46 @@
 <!-- Modal Tambah -->
 <div id="addModal" class="modal" style="display:none;">
   <div class="modal-backdrop" onclick="closeModal('addModal')"></div>
-  <div class="modal-content">
+  <div class="modal-content catat-dialog">
     <div class="modal-header">
-      <h3>Tambah Kategori</h3>
+      <h3>{{ tr('Tambah Kategori', 'Add Category') }}</h3>
       <button class="btn-close" type="button" onclick="closeModal('addModal')">&times;</button>
     </div>
     <form id="addForm" onsubmit="addCategory(event)" data-ajax="1">
       <div class="form-group">
-        <label>Nama Kategori</label>
-        <input type="text" name="name" required placeholder="contoh: Makanan" autocomplete="off">
+        <label>{{ tr('Nama Kategori', 'Category Name') }}</label>
+        <input type="text" name="name" required placeholder="{{ tr('contoh: Makanan', 'e.g. Food') }}" autocomplete="off">
       </div>
       <div class="form-group">
-        <label>Jenis</label>
-        <select name="kind" required>
-          <option value="expense">Pengeluaran</option>
-          <option value="income">Pemasukan</option>
+        <label>{{ tr('Jenis', 'Type') }}</label>
+        <select name="kind" id="add-kind-select" required onchange="onAddKindChange()">
+          <option value="expense">{{ tr('Pengeluaran', 'Expense') }}</option>
+          <option value="income">{{ tr('Pemasukan', 'Income') }}</option>
         </select>
       </div>
+      <div class="form-group" id="add-fixed-group">
+        <label class="switch-row">
+          <span>
+            <strong>{{ tr('Pengeluaran Tetap / Tagihan Bulanan', 'Fixed Expense / Monthly Bill') }}</strong><br>
+            <span class="hint" style="margin:0;">{{ tr('Tidak masuk rata-rata belanja harian', 'Excluded from daily variable spend average') }}</span>
+          </span>
+          <input type="checkbox" id="add-is-fixed" onchange="addFixedManual = true">
+        </label>
+      </div>
       <div class="form-group">
-        <label>Warna</label>
+        <label>{{ tr('Warna', 'Color') }}</label>
         <input type="hidden" name="color" id="add-color-input" value="{{ CATEGORY_PALETTE[0] }}">
         <div class="swatch-grid" data-swatch-target="add-color-input">
           {% for hex in CATEGORY_PALETTE %}
             <button type="button" class="swatch-btn {% if loop.first %}selected{% endif %}"
                     data-color="{{ hex }}" data-accent-hex="{{ hex }}" style="background: {{ hex }};"
-                    aria-label="Pilih warna {{ hex }}"></button>
+                    aria-label="{{ tr('Pilih warna', 'Select color') }} {{ hex }}"></button>
           {% endfor %}
         </div>
       </div>
       <div class="form-actions">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('addModal')">Batal</button>
-        <button type="submit" class="btn btn-primary">Simpan</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addModal')">{{ tr('Batal', 'Cancel') }}</button>
+        <button type="submit" class="btn btn-primary">{{ tr('Simpan', 'Save') }}</button>
       </div>
     </form>
   </div>
@@ -72,32 +87,41 @@
 <!-- Modal Edit -->
 <div id="editModal" class="modal" style="display:none;">
   <div class="modal-backdrop" onclick="closeModal('editModal')"></div>
-  <div class="modal-content">
+  <div class="modal-content catat-dialog">
     <div class="modal-header">
-      <h3>Edit Kategori</h3>
+      <h3>{{ tr('Edit Kategori', 'Edit Category') }}</h3>
       <button class="btn-close" type="button" onclick="closeModal('editModal')">&times;</button>
     </div>
     <form id="editForm" onsubmit="updateCategory(event)" data-ajax="1">
       <input type="hidden" name="id">
       <div class="form-group">
-        <label>Nama Kategori</label>
+        <label>{{ tr('Nama Kategori', 'Category Name') }}</label>
         <input type="text" name="name" required autocomplete="off">
       </div>
+      <div class="form-group" id="edit-fixed-group">
+        <label class="switch-row">
+          <span>
+            <strong>{{ tr('Pengeluaran Tetap / Tagihan Bulanan', 'Fixed Expense / Monthly Bill') }}</strong><br>
+            <span class="hint" style="margin:0;">{{ tr('Tidak masuk rata-rata belanja harian', 'Excluded from daily variable spend average') }}</span>
+          </span>
+          <input type="checkbox" id="edit-is-fixed">
+        </label>
+      </div>
       <div class="form-group">
-        <label>Warna</label>
+        <label>{{ tr('Warna', 'Color') }}</label>
         <input type="hidden" name="color" id="edit-color-input" value="{{ CATEGORY_PALETTE[0] }}">
         <div class="swatch-grid" data-swatch-target="edit-color-input">
           {% for hex in CATEGORY_PALETTE %}
             <button type="button" class="swatch-btn"
                     data-color="{{ hex }}" data-accent-hex="{{ hex }}" style="background: {{ hex }};"
-                    aria-label="Pilih warna {{ hex }}"></button>
+                    aria-label="{{ tr('Pilih warna', 'Select color') }} {{ hex }}"></button>
           {% endfor %}
         </div>
       </div>
       <div class="form-actions">
-        <button type="button" class="btn btn-danger" onclick="deleteCategory()">Hapus</button>
-        <button type="button" class="btn btn-secondary" onclick="closeModal('editModal')">Batal</button>
-        <button type="submit" class="btn btn-primary">Simpan</button>
+        <button type="button" class="btn btn-danger" onclick="deleteCategory()">{{ tr('Hapus', 'Delete') }}</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal('editModal')">{{ tr('Batal', 'Cancel') }}</button>
+        <button type="submit" class="btn btn-primary">{{ tr('Simpan', 'Save') }}</button>
       </div>
     </form>
   </div>
@@ -106,6 +130,45 @@
 <script>
 let categories = [];
 let editingId = null;
+let addFixedManual = false;
+let searchQuery = '';
+const isEn = document.documentElement.dataset.lang === 'en';
+
+function heuristicFixed(name, kind) {
+  if (kind !== 'expense') return false;
+  const s = (name || '').trim().toLowerCase();
+  if (!s) return false;
+  if (['tagihan', 'listrik', 'internet', 'paylater', 'cicilan', 'langganan'].some(k => s.includes(k))) {
+    return true;
+  }
+  return /(^|[^a-z0-9])(air|kos|kost)([^a-z0-9]|$)/.test(s);
+}
+
+function onAddKindChange() {
+  const form = document.getElementById('addForm');
+  const isExp = form && form.kind.value === 'expense';
+  const grp = document.getElementById('add-fixed-group');
+  if (grp) grp.style.display = isExp ? '' : 'none';
+  if (!addFixedManual && form) {
+    document.getElementById('add-is-fixed').checked = heuristicFixed(form.name.value, form.kind.value);
+  }
+}
+
+document.querySelector('#addForm input[name="name"]').addEventListener('input', function () {
+  if (addFixedManual) return;
+  const form = document.getElementById('addForm');
+  document.getElementById('add-is-fixed').checked = heuristicFixed(this.value, form.kind.value);
+});
+
+let catSearchTimer = null;
+document.getElementById('cat-search').addEventListener('input', function () {
+  const val = this.value.trim().toLowerCase();
+  clearTimeout(catSearchTimer);
+  catSearchTimer = setTimeout(function () {
+    searchQuery = val;
+    renderCategories();
+  }, 250);
+});
 
 function escHtml(text) {
   const div = document.createElement('div');
@@ -143,36 +206,46 @@ function renderCategories() {
   const expenseCount = document.getElementById('expense-count');
   const incomeCount = document.getElementById('income-count');
 
-  const expenseCategories = categories.filter(c => c.kind === 'expense');
-  const incomeCategories = categories.filter(c => c.kind === 'income');
+  const filtered = searchQuery
+    ? categories.filter(c => (c.name || '').toLowerCase().includes(searchQuery))
+    : categories;
+
+  const expenseCategories = filtered.filter(c => c.kind === 'expense');
+  const incomeCategories = filtered.filter(c => c.kind === 'income');
 
   expenseCount.textContent = expenseCategories.length;
   incomeCount.textContent = incomeCategories.length;
 
   expenseContainer.innerHTML = expenseCategories.length
     ? expenseCategories.map(c => categoryItem(c)).join('')
-    : '<div class="empty"><strong>Belum ada kategori pengeluaran</strong>Klik "Tambah Kategori" untuk membuat.</div>';
+    : `<div class="empty"><strong>${isEn ? 'No expense categories' : 'Belum ada kategori pengeluaran'}</strong>${isEn ? 'Click "Add Category" to create one.' : 'Klik "Tambah Kategori" untuk membuat.'}</div>`;
 
   incomeContainer.innerHTML = incomeCategories.length
     ? incomeCategories.map(c => categoryItem(c)).join('')
-    : '<div class="empty"><strong>Belum ada kategori pemasukan</strong>Klik "Tambah Kategori" untuk membuat.</div>';
+    : `<div class="empty"><strong>${isEn ? 'No income categories' : 'Belum ada kategori pemasukan'}</strong>${isEn ? 'Click "Add Category" to create one.' : 'Klik "Tambah Kategori" untuk membuat.'}</div>`;
 
   if (window.applyThemeAccents) window.applyThemeAccents();
 }
 
 function categoryItem(category) {
   const dot = /^#[0-9a-fA-F]{6}$/.test(category.color || '') ? category.color : '#4f8a6b';
+  const fixedBadge = category.kind === 'expense' && category.effective_is_fixed
+    ? `<span class="badge" style="margin-left:8px;">${isEn ? 'Fixed' : 'Tetap'}</span>`
+    : '';
   return `
     <div class="category-item" onclick="showEditModal(${Number(category.id)})">
       <span class="category-dot" data-accent-hex="${dot}" style="background:${dot}"></span>
-      <div class="category-name">${escHtml(category.name)}</div>
-      <div class="category-edit">Edit &rarr;</div>
+      <div class="category-name">${escHtml(category.name)}${fixedBadge}</div>
+      <div class="category-edit">${isEn ? 'Edit' : 'Edit'} &rarr;</div>
     </div>
   `;
 }
 
 function showAddModal() {
   document.getElementById('addForm').reset();
+  addFixedManual = false;
+  document.getElementById('add-is-fixed').checked = false;
+  onAddKindChange();
   selectSwatch('add-color-input', '{{ CATEGORY_PALETTE[0] }}');
   document.getElementById('addModal').style.display = 'flex';
 }
@@ -185,6 +258,9 @@ function showEditModal(id) {
   const form = document.getElementById('editForm');
   form.id.value = category.id;
   form.name.value = category.name;
+  const editGrp = document.getElementById('edit-fixed-group');
+  if (editGrp) editGrp.style.display = category.kind === 'expense' ? '' : 'none';
+  document.getElementById('edit-is-fixed').checked = Boolean(category.effective_is_fixed);
   selectSwatch('edit-color-input', category.color || '{{ CATEGORY_PALETTE[0] }}');
 
   document.getElementById('editModal').style.display = 'flex';
@@ -198,6 +274,9 @@ function closeModal(modalId) {
 async function addCategory(e) {
   e.preventDefault();
   const formData = new FormData(e.target);
+  if (e.target.kind.value === 'expense') {
+    formData.set('is_fixed', document.getElementById('add-is-fixed').checked ? 'true' : 'false');
+  }
 
   try {
     const res = await fetch('/api/categories', {
@@ -207,7 +286,7 @@ async function addCategory(e) {
     });
     const data = await res.json();
     if (!res.ok) {
-      window.showAlert(data.detail || 'Gagal menambah kategori', 'error');
+      window.showAlert(data.detail || (isEn ? 'Failed to add category' : 'Gagal menambah kategori'), 'error');
       return;
     }
     closeModal('addModal');
@@ -221,6 +300,10 @@ async function updateCategory(e) {
   e.preventDefault();
   const formData = new FormData(e.target);
   const id = formData.get('id');
+  const category = categories.find(c => c.id === Number(id));
+  if (category && category.kind === 'expense') {
+    formData.set('is_fixed', document.getElementById('edit-is-fixed').checked ? 'true' : 'false');
+  }
 
   try {
     const res = await fetch(`/api/categories/${id}`, {
@@ -230,7 +313,7 @@ async function updateCategory(e) {
     });
     if (!res.ok) {
       const error = await res.json();
-      window.showAlert(error.detail || 'Gagal mengubah kategori', 'error');
+      window.showAlert(error.detail || (isEn ? 'Failed to update category' : 'Gagal mengubah kategori'), 'error');
       return;
     }
     closeModal('editModal');
@@ -242,13 +325,13 @@ async function updateCategory(e) {
 
 async function deleteCategory() {
   if (!editingId) return;
-  if (!confirm('Yakin hapus kategori ini?')) return;
+  if (!confirm(isEn ? 'Delete this category?' : 'Yakin hapus kategori ini?')) return;
 
   try {
     const res = await fetch(`/api/categories/${editingId}`, { method: 'DELETE' });
     if (!res.ok) {
       const error = await res.json();
-      window.showAlert(error.detail || 'Gagal menghapus kategori', 'error');
+      window.showAlert(error.detail || (isEn ? 'Failed to delete category' : 'Gagal menghapus kategori'), 'error');
       return;
     }
     closeModal('editModal');

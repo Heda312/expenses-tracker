@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Target Tabungan · {{ app_name }}{% endblock %}
+{% block title %}{{ tr('Target Tabungan', 'Savings Goals') }} · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Target Tabungan</h1>
-    <p class="muted">Setiap target tertambat otomatis ke dompet sendiri agar total saldo tetap sinkron dengan HP</p>
+    <h1>{{ tr('Target Tabungan', 'Savings Goals') }}</h1>
+    <p class="muted">{{ tr('Setiap target tertambat otomatis ke dompet sendiri agar total saldo tetap sinkron dengan HP', 'Each goal links to its own wallet so total balances stay synced across devices') }}</p>
   </div>
   <div class="row-actions">
-    <button type="button" class="btn btn-primary" onclick="openGoalCreateModal()">Buat Target</button>
+    <button type="button" class="btn btn-primary" onclick="openGoalCreateModal()">{{ tr('Buat Target', 'New Goal') }}</button>
   </div>
 </div>
 
 <div class="card wallet-summary-banner">
   <div>
-    <span class="kpi-label"><i class="dot" style="background: var(--live)"></i> TOTAL TERKUMPUL</span>
-    <strong class="kpi-value">{{ format_idr(total_saved) }}</strong>
+    <span class="kpi-label"><i class="dot" style="background: var(--live)"></i> {{ tr('TOTAL TERKUMPUL', 'TOTAL SAVED') }}</span>
+    <strong class="kpi-value money-value">{{ format_currency(total_saved) }}</strong>
   </div>
-  <div class="muted num">
-    {{ goals|length }} target aktif · target {{ format_idr(total_target) }} ({{ total_pct }}%)
+  <div class="muted num money-value">
+    {{ goals|length }} {{ tr('target aktif', 'active goals') }} · {{ tr('target', 'target') }} {{ format_currency(total_target) }} ({{ total_pct }}%)
   </div>
 </div>
 
@@ -32,37 +32,37 @@
               <i class="dot" style="background: {{ g.color }};" data-accent-hex="{{ g.color }}"></i>
               <span class="cell-title">{{ g.name }}</span>
               {% if g.completed %}
-                <span class="badge badge-ok">Tercapai</span>
+                <span class="badge badge-ok">{{ tr('Tercapai', 'Reached') }}</span>
               {% endif %}
             </div>
             <div class="cell-sub">
-              {% if g.wallet_name %}Dompet: {{ g.wallet_name }}{% else %}Belum tertambat dompet{% endif %}
-              {% if g.deadline %} · Target {{ g.deadline }}{% endif %}
+              {% if g.wallet_name %}{{ tr('Dompet', 'Wallet') }}: {{ g.wallet_name }}{% else %}{{ tr('Belum tertambat dompet', 'No wallet linked') }}{% endif %}
+              {% if g.deadline %} · {{ tr('Target', 'Deadline') }} {{ g.deadline }}{% endif %}
             </div>
           </div>
           <div class="row-actions">
             <button type="button" class="btn btn-sm btn-ghost"
                     data-goal='{{ {"id": g.id, "name": g.name, "target_amount": g.target_amount, "deadline": g.deadline or "", "color": g.color} | tojson }}'
-                    onclick="openGoalEditModal(this)">Ubah</button>
+                    onclick="openGoalEditModal(this)">{{ tr('Ubah', 'Edit') }}</button>
             <form method="post" action="/goals/{{ g.id }}/delete" class="inline-form"
-                  onsubmit="return requestConfirm(this, 'Hapus target {{ g.name }} beserta dompet targetnya?')">
-              <button type="submit" class="btn btn-sm btn-ghost btn-danger">Hapus</button>
+                  onsubmit="return requestConfirm(this, '{{ tr('Hapus target ' ~ g.name ~ ' beserta dompet targetnya?', 'Delete goal ' ~ g.name ~ ' and its linked wallet?') }}')">
+              <button type="submit" class="btn btn-sm btn-ghost btn-danger">{{ tr('Hapus', 'Delete') }}</button>
             </form>
           </div>
         </div>
 
         <div>
           <div class="budget-head" style="margin-bottom: 6px;">
-            <strong class="num">{{ format_idr(g.saved) }}</strong>
-            <span class="num muted">dari {{ format_idr(g.target_amount) }}</span>
+            <strong class="num money-value">{{ format_currency(g.saved) }}</strong>
+            <span class="num muted money-value">{{ tr('dari', 'of') }} {{ format_currency(g.target_amount) }}</span>
           </div>
           <div class="bar">
             <span style="width: {{ g.bar_pct }}%; background: {{ g.color }};" data-accent-hex="{{ g.color }}"></span>
           </div>
           <div class="budget-foot" style="margin-top: 6px;">
-            <span class="cell-sub">{{ g.pct }}% tercapai</span>
-            <span class="cell-sub">
-              {% if g.completed %}Target terpenuhi{% else %}Kurang {{ format_idr(g.remaining) }}{% endif %}
+            <span class="cell-sub">{{ g.pct }}% {{ tr('tercapai', 'reached') }}</span>
+            <span class="cell-sub money-value">
+              {% if g.completed %}{{ tr('Target terpenuhi', 'Goal completed') }}{% else %}{{ tr('Kurang', 'Remaining') }} {{ format_currency(g.remaining) }}{% endif %}
             </span>
           </div>
         </div>
@@ -70,45 +70,45 @@
         <form method="post" action="/goals/{{ g.id }}/deposit" class="form-grid" style="padding-top: 8px; border-top: 1px solid var(--border);">
           <div class="form-row">
             <div class="field">
-              <label for="dep-amt-{{ g.id }}">Setor ke target</label>
+              <label for="dep-amt-{{ g.id }}">{{ tr('Setor ke target', 'Deposit to goal') }}</label>
               <input id="dep-amt-{{ g.id }}" name="amount" inputmode="numeric" placeholder="250.000" required>
             </div>
             <div class="field">
-              <label for="dep-date-{{ g.id }}">Tanggal</label>
+              <label for="dep-date-{{ g.id }}">{{ tr('Tanggal', 'Date') }}</label>
               <input id="dep-date-{{ g.id }}" name="deposit_date" type="date" value="{{ today }}">
             </div>
           </div>
           <div class="form-row">
             <div class="field">
-              <label for="dep-note-{{ g.id }}">Catatan (opsional)</label>
-              <input id="dep-note-{{ g.id }}" name="note" maxlength="200" placeholder="Tabungan mingguan">
+              <label for="dep-note-{{ g.id }}">{{ tr('Catatan (opsional)', 'Note (optional)') }}</label>
+              <input id="dep-note-{{ g.id }}" name="note" maxlength="200" placeholder="{{ tr('Tabungan mingguan', 'Weekly savings') }}">
             </div>
             <div class="field" style="justify-content: flex-end;">
               <label>&nbsp;</label>
-              <button type="submit" class="btn btn-primary btn-sm">Catat Setoran</button>
+              <button type="submit" class="btn btn-primary btn-sm">{{ tr('Catat Setoran', 'Record Deposit') }}</button>
             </div>
           </div>
         </form>
 
         <details>
-          <summary class="hint" style="cursor:pointer; margin:0;">Riwayat setoran ({{ g.deposit_count }})</summary>
+          <summary class="hint" style="cursor:pointer; margin:0;">{{ tr('Riwayat setoran', 'Deposit history') }} ({{ g.deposit_count }})</summary>
           {% if g.deposits %}
             <div class="list" style="margin-top: 10px;">
               {% for dep in g.deposits %}
                 <div class="list-row">
                   <div class="list-main">
-                    <span class="list-title num">+{{ format_idr(dep.amount) }}</span>
+                    <span class="list-title num money-value">+{{ format_currency(dep.amount) }}</span>
                     <span class="list-sub">{{ dep.date }}{% if dep.note %} · {{ dep.note }}{% endif %}</span>
                   </div>
                   <form method="post" action="/goals/{{ g.id }}/deposits/{{ dep.id }}/delete" class="inline-form"
-                        onsubmit="return requestConfirm(this, 'Hapus log setoran dan transaksi terkait?')">
-                    <button type="submit" class="btn btn-sm btn-ghost btn-danger">Hapus</button>
+                        onsubmit="return requestConfirm(this, '{{ tr('Hapus log setoran dan transaksi terkait?', 'Delete this deposit log and related transaction?') }}')">
+                    <button type="submit" class="btn btn-sm btn-ghost btn-danger">{{ tr('Hapus', 'Delete') }}</button>
                   </form>
                 </div>
               {% endfor %}
             </div>
           {% else %}
-            <p class="hint">Belum ada setoran tercatat.</p>
+            <p class="hint">{{ tr('Belum ada setoran tercatat.', 'No deposits recorded yet.') }}</p>
           {% endif %}
         </details>
       </div>
@@ -117,40 +117,41 @@
 {% else %}
   <div class="card">
     <div class="empty">
-      <strong>Belum ada target tabungan</strong>
-      Buat target pertama untuk mulai menyisihkan dana dan memantau progresnya bersama aplikasi Android.
+      <strong>{{ tr('Belum ada target tabungan', 'No savings goals yet') }}</strong>
+      <p>{{ tr('Buat target pertama untuk mulai menyisihkan dana dan memantau progresnya.', 'Create your first goal to start setting funds aside and tracking progress.') }}</p>
+      <button type="button" class="btn btn-sm btn-primary" onclick="openGoalCreateModal()" style="margin-top:10px;">{{ tr('Buat Target Pertama', 'Create First Goal') }}</button>
     </div>
   </div>
 {% endif %}
 
 <!-- Dialog Buat Target -->
-<dialog id="goal-create-dialog">
+<dialog id="goal-create-dialog" class="catat-dialog">
   <form method="post" action="/goals/create" class="form-grid">
     <div class="dialog-head">
-      <h2>Buat Target Tabungan</h2>
-      <button class="btn btn-icon btn-ghost" type="button" onclick="document.getElementById('goal-create-dialog').close()" aria-label="Tutup">&times;</button>
+      <h2>{{ tr('Buat Target Tabungan', 'Create Savings Goal') }}</h2>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="document.getElementById('goal-create-dialog').close()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
     </div>
     <div class="dialog-body form-grid">
       <div class="field">
-        <label for="goal-new-name">Nama Target</label>
-        <input id="goal-new-name" name="name" maxlength="120" placeholder="Dana Darurat" required>
+        <label for="goal-new-name">{{ tr('Nama Target', 'Goal Name') }}</label>
+        <input id="goal-new-name" name="name" maxlength="120" placeholder="{{ tr('Dana Darurat', 'Emergency Fund') }}" required>
       </div>
       <div class="form-row">
         <div class="field">
-          <label for="goal-new-target">Nominal Target</label>
+          <label for="goal-new-target">{{ tr('Nominal Target', 'Target Amount') }}</label>
           <input id="goal-new-target" name="target_amount" inputmode="numeric" placeholder="10.000.000" required>
         </div>
         <div class="field">
-          <label for="goal-new-initial">Setoran Awal (opsional)</label>
+          <label for="goal-new-initial">{{ tr('Setoran Awal (opsional)', 'Initial Deposit (optional)') }}</label>
           <input id="goal-new-initial" name="initial_amount" inputmode="numeric" value="0">
         </div>
       </div>
       <div class="field">
-        <label for="goal-new-deadline">Tenggat (opsional)</label>
+        <label for="goal-new-deadline">{{ tr('Tenggat (opsional)', 'Deadline (optional)') }}</label>
         <input id="goal-new-deadline" name="deadline" type="date">
       </div>
       <div class="field">
-        <label>Warna Target</label>
+        <label>{{ tr('Warna Target', 'Goal Color') }}</label>
         <input type="hidden" name="color" id="goal-create-color" value="{{ palette[0] }}">
         <div class="swatch-grid" data-goal-swatch="goal-create-color">
           {% for hex in palette %}
@@ -162,36 +163,36 @@
       </div>
     </div>
     <div class="dialog-foot">
-      <button type="button" class="btn btn-ghost" onclick="document.getElementById('goal-create-dialog').close()">Batal</button>
-      <button type="submit" class="btn btn-primary">Simpan Target</button>
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('goal-create-dialog').close()">{{ tr('Batal', 'Cancel') }}</button>
+      <button type="submit" class="btn btn-primary">{{ tr('Simpan Target', 'Save Goal') }}</button>
     </div>
   </form>
 </dialog>
 
 <!-- Dialog Ubah Target -->
-<dialog id="goal-edit-dialog">
+<dialog id="goal-edit-dialog" class="catat-dialog">
   <form id="goal-edit-form" method="post" action="/goals/0/update" class="form-grid">
     <div class="dialog-head">
-      <h2>Ubah Target Tabungan</h2>
-      <button class="btn btn-icon btn-ghost" type="button" onclick="document.getElementById('goal-edit-dialog').close()" aria-label="Tutup">&times;</button>
+      <h2>{{ tr('Ubah Target Tabungan', 'Edit Savings Goal') }}</h2>
+      <button class="btn btn-icon btn-ghost" type="button" onclick="document.getElementById('goal-edit-dialog').close()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
     </div>
     <div class="dialog-body form-grid">
       <div class="field">
-        <label for="goal-edit-name">Nama Target</label>
+        <label for="goal-edit-name">{{ tr('Nama Target', 'Goal Name') }}</label>
         <input id="goal-edit-name" name="name" maxlength="120" required>
       </div>
       <div class="form-row">
         <div class="field">
-          <label for="goal-edit-target">Nominal Target</label>
+          <label for="goal-edit-target">{{ tr('Nominal Target', 'Target Amount') }}</label>
           <input id="goal-edit-target" name="target_amount" inputmode="numeric" required>
         </div>
         <div class="field">
-          <label for="goal-edit-deadline">Tenggat (opsional)</label>
+          <label for="goal-edit-deadline">{{ tr('Tenggat (opsional)', 'Deadline (optional)') }}</label>
           <input id="goal-edit-deadline" name="deadline" type="date">
         </div>
       </div>
       <div class="field">
-        <label>Warna Target</label>
+        <label>{{ tr('Warna Target', 'Goal Color') }}</label>
         <input type="hidden" name="color" id="goal-edit-color" value="{{ palette[0] }}">
         <div class="swatch-grid" data-goal-swatch="goal-edit-color">
           {% for hex in palette %}
@@ -203,8 +204,8 @@
       </div>
     </div>
     <div class="dialog-foot">
-      <button type="button" class="btn btn-ghost" onclick="document.getElementById('goal-edit-dialog').close()">Batal</button>
-      <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('goal-edit-dialog').close()">{{ tr('Batal', 'Cancel') }}</button>
+      <button type="submit" class="btn btn-primary">{{ tr('Simpan Perubahan', 'Save Changes') }}</button>
     </div>
   </form>
 </dialog>

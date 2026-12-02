@@ -6,6 +6,7 @@ tetap bisa dijalankan untuk development.
 """
 
 from pathlib import Path
+import os
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,7 +22,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Catat"
-    app_version: str = "1.5.0"
+    app_version: str = "2.2.0"
     secret_key: str = "ganti-dengan-string-acak-panjang"
 
     # Database SQLite disimpan di folder data/ supaya gampang di-backup.
@@ -56,7 +57,7 @@ class Settings(BaseSettings):
         return None
 
     # Zona waktu untuk tampilan dan parsing tanggal
-    timezone: str = "Asia/Jakarta"
+    timezone: str = os.environ.get("APP_TIMEZONE") or os.environ.get("TZ") or "Asia/Jakarta"
 
     # LLM removed - OCR/parser only
 

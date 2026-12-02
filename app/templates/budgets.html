@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Budget · {{ app_name }}{% endblock %}
+{% block title %}{{ tr('Budget', 'Budgets') }} · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Budget</h1>
-    <p class="muted">Batas pengeluaran {{ period_label(period) }}</p>
+    <h1>{{ budget_title or tr('Budget', 'Budgets') }}</h1>
+    <p class="muted">{{ tr('Batas pengeluaran', 'Spending limits') }} {{ cycle_label or period_label(period) }}</p>
   </div>
   <div class="period-nav">
-    <a class="btn btn-icon" href="/budgets?period={{ prev_period }}" aria-label="Bulan sebelumnya">&lsaquo;</a>
-    <span class="pill">{{ period_label(period) }}</span>
-    <a class="btn btn-icon" href="/budgets?period={{ next_period }}" aria-label="Bulan berikutnya">&rsaquo;</a>
+    <a class="btn btn-icon" href="/budgets?period={{ prev_period }}" aria-label="{{ tr('Periode sebelumnya', 'Previous period') }}">&lsaquo;</a>
+    <span class="pill">{{ cycle_label or period_label(period) }}</span>
+    <a class="btn btn-icon" href="/budgets?period={{ next_period }}" aria-label="{{ tr('Periode berikutnya', 'Next period') }}">&rsaquo;</a>
   </div>
 </div>
 
@@ -18,8 +18,8 @@
   <div class="card">
     <div class="card-head">
       <div>
-        <h2 class="card-title">Pemakaian</h2>
-        <p class="card-sub">Melewati batas akan ditandai terakota</p>
+        <h2 class="card-title">{{ tr('Pemakaian', 'Usage') }}</h2>
+        <p class="card-sub">{{ tr('Melewati batas akan ditandai terakota', 'Over-limit categories are highlighted in terracotta') }}</p>
       </div>
     </div>
 
@@ -31,24 +31,24 @@
               <span class="legend-name">
                 <i class="dot" style="background: {{ item.color }}; margin-right: 6px;" data-accent-hex="{{ item.color }}"></i>{{ item.name }}
               </span>
-              <span class="num muted">{{ format_idr(item.spent) }} / {{ format_idr(item.amount) }}</span>
+              <span class="num muted money-value">{{ format_currency(item.spent) }} / {{ format_currency(item.amount) }}</span>
             </div>
             <div class="bar {% if item.over %}over{% endif %}">
               <span style="width: {{ item.pct if item.pct < 100 else 100 }}%;{% if not item.over %} background: {{ item.color }};{% endif %}"
                     {% if not item.over %}data-accent-hex="{{ item.color }}"{% endif %}></span>
             </div>
             <div class="budget-foot">
-              <span class="cell-sub">
+              <span class="cell-sub money-value">
                 {% if item.over %}
-                  Lebih {{ format_idr(-item.remaining) }}
+                  {{ tr('Lebih', 'Over') }} {{ format_currency(-item.remaining) }}
                 {% else %}
-                  Sisa {{ format_idr(item.remaining) }}
+                  {{ tr('Sisa', 'Left') }} {{ format_currency(item.remaining) }}
                 {% endif %}
                 &middot; {{ item.pct }}%
               </span>
-              <form method="post" action="/budgets/{{ item.id }}/delete" onsubmit="return requestConfirm(this, 'Hapus budget ini?')">
+              <form method="post" action="/budgets/{{ item.id }}/delete" onsubmit="return requestConfirm(this, '{{ tr('Hapus budget ini?', 'Delete this budget?') }}')">
                 <input type="hidden" name="period" value="{{ period }}">
-                <button class="btn btn-sm btn-ghost btn-danger" type="submit">Hapus</button>
+                <button class="btn btn-sm btn-ghost btn-danger" type="submit">{{ tr('Hapus', 'Delete') }}</button>
               </form>
             </div>
           </div>
@@ -56,8 +56,9 @@
       </div>
     {% else %}
       <div class="empty">
-        <strong>Belum ada budget</strong>
-        Tambahkan batas pengeluaran untuk kategori tertentu.
+        <strong>{{ tr('Belum ada budget', 'No budgets yet') }}</strong>
+        <p>{{ tr('Tambahkan batas pengeluaran untuk kategori tertentu.', 'Set a spending limit for an expense category.') }}</p>
+        <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('budget-amount').focus()" style="margin-top:10px;">{{ tr('Atur Budget Pertama', 'Set First Budget') }}</button>
       </div>
     {% endif %}
   </div>
@@ -65,24 +66,24 @@
   <div class="card">
     <div class="card-head">
       <div>
-        <h2 class="card-title">Atur budget</h2>
-        <p class="card-sub">Menyimpan ulang akan memperbarui nilainya</p>
+        <h2 class="card-title">{{ tr('Atur budget', 'Set budget') }}</h2>
+        <p class="card-sub">{{ tr('Menyimpan ulang akan memperbarui nilainya', 'Saving again updates the existing limit') }}</p>
       </div>
     </div>
 
     <form method="post" action="/budgets/save" class="form-grid">
       <div class="field">
-        <label for="budget-category">Kategori</label>
+        <label for="budget-category">{{ tr('Kategori', 'Category') }}</label>
         <select id="budget-category" name="category_id" required>
-          <optgroup label="Pengeluaran">{% for category in categories if category.kind == 'expense' %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}</optgroup>
+          <optgroup label="{{ tr('Pengeluaran', 'Expense') }}">{% for category in categories if category.kind == 'expense' %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}</optgroup>
         </select>
       </div>
       <div class="field">
-        <label for="budget-amount">Batas per bulan</label>
+        <label for="budget-amount">{{ tr('Batas per siklus', 'Limit per cycle') }}</label>
         <input id="budget-amount" name="amount" inputmode="numeric" placeholder="1.500.000" required>
       </div>
       <input type="hidden" name="period" value="{{ period }}">
-      <button class="btn btn-primary" type="submit">Simpan budget</button>
+      <button class="btn btn-primary" type="submit">{{ tr('Simpan budget', 'Save budget') }}</button>
     </form>
   </div>
 </section>

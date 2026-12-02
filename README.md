@@ -4,7 +4,7 @@
 
 Input transaksi lewat chat, foto struk (OCR), atau web. Saldo dompet dihitung otomatis dari transaksi. Semua data tersimpan lokal di SQLite.
 
-**Versi:** 1.5.0 &nbsp;·&nbsp; **Lisensi:** MIT &nbsp;·&nbsp; **Python:** 3.11+
+**Versi:** 2.2.0 &nbsp;·&nbsp; **Lisensi:** MIT &nbsp;·&nbsp; **Python:** 3.11+
 
 ---
 
@@ -40,7 +40,7 @@ Input transaksi lewat chat, foto struk (OCR), atau web. Saldo dompet dihitung ot
 | Target Tabungan (`/goals`) | Target terintegrasi dompet sendiri (Spec B.0), progres langsung dari saldo dompet, setoran otomatis tercatat di ledger |
 | Kategori | CRUD dengan pemilih warna palet earthy + adaptasi kontras otomatis di Dark Mode |
 | Budget | Progress per kategori dengan alert 70%/90%/100% |
-| Asisten Bot AI (`/chats`) | Custom router (OmniRoute/OpenRouter/OpenAI/Groq/Ollama), impor JSON provider, proxy SSE streaming, reasoning accordion, Markdown aman, `ProposalCard` (`source: "ai"`) |
+| Asisten Bot AI (`/chats`) | Custom router (OpenRouter/OpenAI/Groq/Ollama/OpenAI-compatible), impor JSON provider, proxy SSE streaming, reasoning accordion, Markdown aman, `ProposalCard` (`source: "ai"`) |
 | Sinkronisasi Android | Sinkronisasi dua-arah (`accounts`, `categories`, `transactions`, `budgets`, `chats`) + `/api/v1/goals` untuk aplikasi Catat Android |
 | OCR Struk | Upload foto struk, nominal terisi otomatis |
 | Import/Export | CSV transaksi (round-trip) dan Excel |
@@ -107,7 +107,7 @@ Input transaksi lewat chat, foto struk (OCR), atau web. Saldo dompet dihitung ot
 
 ```powershell
 # 1. Clone repo
-git clone https://github.com/Heda312/expenses-tracker.git
+git clone https://github.com/<your-username>/expenses-tracker.git
 cd expenses-tracker
 
 # 2. Buat virtual environment
@@ -171,7 +171,7 @@ sudo usermod -aG docker $USER   # lalu logout & login ulang
 
 ```bash
 # 1. Clone repo
-git clone https://github.com/Heda312/expenses-tracker.git
+git clone https://github.com/<your-username>/expenses-tracker.git
 cd expenses-tracker
 
 # 2. Siapkan folder data & konfigurasi

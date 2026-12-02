@@ -16,6 +16,15 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.db import SessionLocal
+from app.i18n import (
+    detect_accept_language,
+    normalize_lang,
+    reset_current_currency,
+    reset_current_lang,
+    set_current_currency,
+    set_current_lang,
+    tr,
+)
 from app.routers import (
     accounts,
     ai_chat,
@@ -26,10 +35,17 @@ from app.routers import (
     dashboard,
     export,
     goals,
+    installments,
+    notifications,
     ocr,
+    presets,
+    receivables,
     settings_page,
+    subscriptions,
     sync,
+    tags,
     transactions,
+    wishlist,
 )
 from app.security import RedirectToLogin, require_user
 from app.seed import ensure_seed
@@ -131,27 +147,73 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
-ERROR_PAGE = """<!DOCTYPE html>
-<html lang="id">
+@app.middleware("http")
+async def _i18n_context_middleware(request: Request, call_next):
+    path = request.url.path
+    if path.startswith(("/static/", "/uploads/")):
+        return await call_next(request)
+
+    from app.services import settings_service
+
+    cookie_lang = normalize_lang(request.cookies.get("catat_lang"))
+    db_lang = None
+    db_currency = "IDR"
+    try:
+        with SessionLocal() as db:
+            db_lang, db_currency = settings_service.get_ui_preferences(db)
+    except Exception:
+        pass
+
+    active_lang = cookie_lang or db_lang or detect_accept_language(request.headers.get("accept-language"))
+    tok_lang = set_current_lang(active_lang)
+    tok_curr = set_current_currency(db_currency)
+    try:
+        return await call_next(request)
+    finally:
+        reset_current_lang(tok_lang)
+        reset_current_currency(tok_curr)
+
+
+def _render_error_page() -> str:
+    lang = "en" if tr("id", "en") == "en" else "id"
+    title = tr("Terjadi Kesalahan", "Something Went Wrong")
+    heading = tr("Terjadi kesalahan", "Something went wrong")
+    body = tr(
+        "Permintaan ini gagal diproses. Data kamu tetap aman. "
+        "Coba muat ulang halaman atau kembali ke dashboard.",
+        "This request could not be completed. Your data remains safe. "
+        "Try refreshing the page or return to the dashboard.",
+    )
+    back_label = tr("Kembali ke Dashboard", "Back to Dashboard")
+    return f"""<!DOCTYPE html>
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Terjadi Kesalahan</title>
+<title>{title}</title>
 <style>
   body {{ font-family: "Inter", system-ui, sans-serif; background:#f5f2eb; color:#1c241e;
-         display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }}
-  .card {{ background:#fdfbf7; border:1px solid #e2ddd2; padding:40px; border-radius:16px; max-width:460px; text-align:center; }}
-  h1 {{ font-size:20px; margin:0 0 12px; }}
-  p {{ color:#5c665e; line-height:1.6; margin:0 0 24px; }}
-  a {{ color:#1b4d3e; text-decoration:none; font-weight:600; }}
+         display:flex; align-items:center; justify-content:center; height:100vh; margin:0; padding:16px; }}
+  .card {{ background:#fdfbf7; border:1px solid #e2ddd2; padding:36px 32px; border-radius:16px; max-width:460px; text-align:center; }}
+  .err-icon {{ width:44px; height:44px; margin:0 auto 14px; border-radius:12px; background:#f9eae6; color:#c84b31;
+              display:flex; align-items:center; justify-content:center; border:1px solid #e2ddd2; }}
+  h1 {{ font-size:20px; margin:0 0 10px; }}
+  p {{ color:#5c665e; line-height:1.6; margin:0 0 22px; }}
+  a {{ color:#1b4d3e; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:6px; }}
 </style>
 </head>
 <body>
   <div class="card">
-    <h1>😵 Terjadi kesalahan</h1>
-    <p>Permintaan ini gagal diproses. Data kamu tetap aman.
-       Coba muat ulang halaman atau kembali ke dashboard.</p>
-    <a href="/">← Kembali ke Dashboard</a>
+    <div class="err-icon" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <h1>{heading}</h1>
+    <p>{body}</p>
+    <a href="/">&larr; {back_label}</a>
   </div>
 </body>
 </html>"""
@@ -169,7 +231,7 @@ async def _unhandled_exception(request: Request, exc: Exception):
     if wants_json:
         return JSONResponse({"error": "internal_server_error"}, status_code=500)
 
-    return HTMLResponse(ERROR_PAGE, status_code=500)
+    return HTMLResponse(_render_error_page(), status_code=500)
 
 
 @app.exception_handler(RedirectToLogin)
@@ -215,6 +277,13 @@ app.include_router(accounts.router)
 app.include_router(categories.router)
 app.include_router(budgets.router)
 app.include_router(goals.router)
+app.include_router(receivables.router)
+app.include_router(presets.router)
+app.include_router(installments.router)
+app.include_router(subscriptions.router)
+app.include_router(wishlist.router)
+app.include_router(tags.router)
+app.include_router(notifications.router)
 app.include_router(ai_chat.router)
 app.include_router(export.router)
 app.include_router(ocr.router)

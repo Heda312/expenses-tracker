@@ -1,75 +1,264 @@
 {% extends "base.html" %}
-{% block title %}Pengaturan · {{ app_name }}{% endblock %}
+{% block title %}{{ tr('Pengaturan', 'Settings') }} · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Pengaturan</h1>
-    <p class="muted">Tampilan, asisten AI, akun, dan integrasi</p>
+    <h1>{{ tr('Pengaturan', 'Settings') }}</h1>
+    <p class="muted">{{ tr('Tampilan, keuangan, keamanan, cadangan data, dan fitur lanjutan', 'Appearance, finance, security, backups, and advanced features') }}</p>
   </div>
 </div>
 
 {% if flash == "invalid" %}
-  <div class="alert error">Input tidak valid.</div>
+  <div class="alert error">{{ tr('Input tidak valid.', 'Invalid input.') }}</div>
 {% elif flash == "wrong" %}
-  <div class="alert error">Password sekarang salah.</div>
+  <div class="alert error">{{ tr('Password sekarang salah.', 'Current password is incorrect.') }}</div>
 {% elif flash == "wrong_password" %}
-  <div class="alert error">Password salah.</div>
+  <div class="alert error">{{ tr('Password salah.', 'Wrong password.') }}</div>
 {% elif flash == "missing_fields" %}
-  <div class="alert error">Semua field harus diisi.</div>
+  <div class="alert error">{{ tr('Semua field harus diisi.', 'All fields are required.') }}</div>
 {% elif flash == "password_mismatch" %}
-  <div class="alert error">Konfirmasi password tidak sama.</div>
+  <div class="alert error">{{ tr('Konfirmasi password tidak sama.', 'Password confirmation does not match.') }}</div>
 {% elif flash == "error" %}
-  <div class="alert error">Gagal menghapus akun. Coba lagi.</div>
+  <div class="alert error">{{ tr('Gagal menghapus akun. Coba lagi.', 'Failed to delete account. Try again.') }}</div>
 {% endif %}
 
 <section class="grid-2">
+  <!-- KOLOM KIRI: Grup 1, 2, 3 -->
   <div class="stack">
-    <!-- Tampilan / Tema -->
-    <div class="card">
+    <!-- 1. Umum & Tampilan -->
+    <div class="card" id="general-appearance">
       <div class="card-head">
         <div>
-          <h2 class="card-title">Tampilan</h2>
-          <p class="card-sub">Palet solid Organic Beige &amp; Deep Forest Green</p>
+          <h2 class="card-title">{{ tr('Umum & Tampilan', 'General & Appearance') }}</h2>
+          <p class="card-sub">{{ tr('Bahasa, mata uang tampilan, dan palet tema solid', 'Language, display currency, and solid theme palette') }}</p>
         </div>
       </div>
-      <div class="field">
-        <label>Mode Tema</label>
-        <div class="pill-group" role="group" aria-label="Pilih mode tema">
-          <button type="button" class="choice-pill" data-theme-choice="system" onclick="catatSetTheme('system')">Ikuti Sistem</button>
-          <button type="button" class="choice-pill" data-theme-choice="light" onclick="catatSetTheme('light')">Terang</button>
-          <button type="button" class="choice-pill" data-theme-choice="dark" onclick="catatSetTheme('dark')">Gelap</button>
+
+      <form class="form-grid" method="post" action="/settings/appearance" style="margin-bottom: 16px;">
+        <div class="form-row">
+          <div class="field">
+            <label for="pref-language">{{ tr('Bahasa', 'Language') }}</label>
+            <select id="pref-language" name="language">
+              <option value="id" {% if active_language == 'id' %}selected{% endif %}>Indonesia (ID)</option>
+              <option value="en" {% if active_language == 'en' %}selected{% endif %}>English (EN)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pref-currency">{{ tr('Mata Uang', 'Currency') }}</label>
+            <select id="pref-currency" name="currency_code">
+              {% for c in currencies %}
+                <option value="{{ c.code }}" {% if active_currency == c.code %}selected{% endif %}>
+                  {{ c.code }} ({{ c.symbol }}) · {{ c.display_name(active_language) }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
-        <span class="hint">Disimpan secara lokal di browser ini.</span>
+        <span class="hint">{{ tr('Format mata uang bersifat tampilan (tanpa konversi kurs otomatis).', 'Currency setting formats display values only (no automatic FX conversion).') }}</span>
+        <button type="submit" class="btn btn-primary btn-sm">{{ tr('Simpan Bahasa & Mata Uang', 'Save Language & Currency') }}</button>
+      </form>
+
+      <div class="field" style="padding-top: 12px; border-top: 1px solid var(--border);">
+        <label>{{ tr('Mode Tema', 'Theme Mode') }}</label>
+        <div class="pill-group" role="group" aria-label="{{ tr('Pilih mode tema', 'Select theme mode') }}">
+          <button type="button" class="choice-pill" data-theme-choice="system" onclick="catatSetTheme('system')">{{ tr('Ikuti Sistem', 'System') }}</button>
+          <button type="button" class="choice-pill" data-theme-choice="light" onclick="catatSetTheme('light')">{{ tr('Terang', 'Light') }}</button>
+          <button type="button" class="choice-pill" data-theme-choice="dark" onclick="catatSetTheme('dark')">{{ tr('Gelap', 'Dark') }}</button>
+        </div>
+        <span class="hint">{{ tr('Disimpan secara lokal di browser ini.', 'Saved locally in this browser.') }}</span>
       </div>
     </div>
 
-    <!-- Asisten Bot AI (Custom Router) -->
-    <div class="card" id="ai-bot">
+    <!-- 2. Keuangan -->
+    <div class="card" id="cycle-card">
       <div class="card-head">
         <div>
-          <h2 class="card-title">Asisten Bot AI</h2>
-          <p class="card-sub">Konfigurasi custom router disimpan lokal di browser (tidak disimpan di server)</p>
+          <h2 class="card-title">{{ tr('Keuangan', 'Finance') }}</h2>
+          <p class="card-sub">{{ tr('Siklus bulanan, kategori, preset cepat, dan pengingat', 'Monthly cycle, categories, quick presets, and reminders') }}</p>
+        </div>
+        <span class="badge">{{ tr('Tanggal', 'Day') }} {{ cycle_start_day or 1 }}</span>
+      </div>
+
+      <form class="form-grid" method="post" action="/settings/cycle">
+        <div class="field">
+          <label for="cycle_start_day">{{ tr('Mulai siklus bulanan setiap tanggal (1–31)', 'Monthly cycle start day (1–31)') }}</label>
+          <input id="cycle_start_day" name="cycle_start_day" type="number" min="1" max="31"
+                 value="{{ cycle_start_day or 1 }}" required>
+          <span class="hint">
+            {{ tr('Siklus aktif saat ini', 'Current active cycle') }}: <strong>{{ cycle_preview or tr('Bulan kalender', 'Calendar month') }}</strong>.
+            {{ tr('Tanggal 29–31 otomatis menyesuaikan akhir bulan.', 'Days 29–31 automatically clamp to month end.') }}
+          </span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">{{ tr('Simpan Siklus Bulanan', 'Save Monthly Cycle') }}</button>
+      </form>
+
+      <div class="feature-links-grid" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <a class="feature-link-pill" href="/categories">{{ ui_icon('other', 15) }} <span>{{ tr('Kelola Kategori', 'Manage Categories') }}</span></a>
+        <a class="feature-link-pill" href="/presets">{{ ui_icon('preset', 15) }} <span>{{ tr('Preset Cepat 1-Tap', '1-Tap Presets') }}</span></a>
+        <a class="feature-link-pill" href="/budgets">{{ ui_icon('bills', 15) }} <span>{{ tr('Atur Budget', 'Manage Budgets') }}</span></a>
+        <a class="feature-link-pill" href="/notifications">{{ ui_icon('info', 15) }} <span>{{ tr('Pusat Notifikasi', 'Notification Center') }}</span></a>
+      </div>
+
+      <div class="info-list" style="margin-top: 14px;" id="notifications-card">
+        <div class="info-row">
+          <span>{{ tr('Peringatan Budget 80% & 100%', 'Budget Alerts 80% & 100%') }}</span>
+          <span class="badge badge-ok">{{ tr('Aktif', 'Active') }}</span>
+        </div>
+        <div class="info-row">
+          <span>{{ tr('Pengingat Cicilan & Langganan', 'Installment & Subscription Reminders') }}</span>
+          <span class="badge badge-ok">{{ tr('Aktif', 'Active') }}</span>
+        </div>
+        <div class="info-row">
+          <span>{{ tr('Telegram Bot Alert', 'Telegram Bot Alerts') }}</span>
+          <span class="badge {% if telegram_active %}badge-ok{% else %}badge-off{% endif %}">
+            {{ tr('Tersambung', 'Connected') if telegram_active else tr('Nonaktif', 'Inactive') }}
+          </span>
         </div>
       </div>
 
-      <div class="form-grid">
+      <form method="post" action="/accounts/sync" style="margin-top: 14px;">
+        <button class="btn btn-sm btn-block" type="submit">{{ tr('Sinkronkan Saldo Dompet', 'Sync Wallet Balances') }}</button>
+      </form>
+      <p class="hint">{{ tr('Kontrol sinkronisasi manual dipusatkan di Pengaturan agar antarmuka tetap bersih.', 'Manual sync controls live here so the main interface stays clutter-free.') }}</p>
+    </div>
+
+    <!-- 3. Privasi & Keamanan -->
+    <div class="card" id="privacy-security">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">{{ tr('Privasi & Keamanan', 'Privacy & Security') }}</h2>
+          <p class="card-sub">{{ tr('Sesi aktif:', 'Signed in as:') }} <strong>{{ user.username }}</strong></p>
+        </div>
+      </div>
+
+      <label class="switch-row" style="margin-bottom: 14px;">
+        <span>
+          <strong>{{ tr('Mode Privasi / Sensor Nominal', 'Privacy Mode / Blur Amounts') }}</strong><br>
+          <span class="hint" style="margin:0;">{{ tr('Menyamarkan angka saldo dan nominal di layar', 'Blurs wallet balances and amounts on screen') }}</span>
+        </span>
+        <input type="checkbox" id="settings-privacy-toggle">
+      </label>
+
+      <form method="post" action="/settings/password" class="form-grid" style="padding-top: 12px; border-top: 1px solid var(--border);">
+        <div class="field">
+          <label for="current-password">{{ tr('Password sekarang', 'Current password') }}</label>
+          <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="new-password">{{ tr('Password baru', 'New password') }}</label>
+          <input id="new-password" name="new_password" type="password" minlength="12" autocomplete="new-password" required>
+          <span class="hint">{{ tr('Minimal 12 karakter. Semua sesi lain akan keluar.', 'Minimum 12 characters. All other sessions will sign out.') }}</span>
+        </div>
+        <button class="btn btn-primary" type="submit">{{ tr('Ganti password', 'Change password') }}</button>
+      </form>
+
+      <form method="post" action="/logout" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+        <button class="btn btn-ghost btn-sm btn-block" type="submit">{{ tr('Keluar dari Sesi Ini', 'Sign Out') }}</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- KOLOM KANAN: Grup 4, 5, 6 -->
+  <div class="stack">
+    <!-- 4. Data & Cadangan -->
+    <div class="card" id="data-backup">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">{{ tr('Data & Cadangan', 'Data & Backup') }}</h2>
+          <p class="card-sub">{{ tr('Ekspor Excel 5-sheet, CSV, Backup JSON v20, dan Zona Bahaya', 'Export 5-sheet Excel, CSV, JSON v20 Backup, and Danger Zone') }}</p>
+        </div>
+      </div>
+
+      <div class="stack" style="gap:10px;">
+        <a class="btn btn-block" href="/export.xlsx">{{ tr('Unduh Excel 5-Sheet bulan ini', 'Download 5-Sheet Excel (this month)') }}</a>
+        <a class="btn btn-block" href="/export/transaksi.csv">{{ tr('Unduh Laporan CSV transaksi', 'Download CSV transactions') }}</a>
+        <a class="btn btn-primary btn-block" href="/export/backup.json">{{ tr('Unduh Backup JSON (v20)', 'Download JSON Backup (v20)') }}</a>
+      </div>
+      <p class="hint">
+        {{ tr('Excel berisi Ringkasan, Transaksi, Budget, Talangan, dan Cicilan. Backup JSON (v20) menyimpan seluruh data transaksi, preset, cicilan, langganan, wishlist, dan preferensi.', 'Excel includes Summary, Transactions, Budgets, Debts/Loans, and Installments. JSON Backup (v20) preserves all transactions, presets, installments, subscriptions, wishlist, and preferences.') }}
+      </p>
+
+      <form id="backupRestoreForm" class="form-grid" data-ajax="1" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <div class="field">
+          <label for="backupJsonFile">{{ tr('Pulihkan Backup JSON (v15 / v20)', 'Restore JSON Backup (v15 / v20)') }}</label>
+          <input type="file" id="backupJsonFile" accept=".json,application/json" required>
+        </div>
+        <button type="submit" class="btn btn-block" id="backupRestoreBtn">{{ tr('Pulihkan Backup JSON', 'Restore JSON Backup') }}</button>
+      </form>
+      <div id="backupRestoreResult" style="display:none; margin-top: 10px;"></div>
+
+      <details style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <summary style="cursor: pointer; font-weight: 600; font-size: 0.9rem;">{{ tr('Impor Transaksi dari CSV', 'Import Transactions from CSV') }}</summary>
+        <form id="importForm" class="form-grid" data-ajax="1" style="margin-top: 10px;">
+          <div class="field">
+            <label for="csvFile">{{ tr('Pilih file CSV', 'Choose CSV file') }}</label>
+            <input type="file" id="csvFile" accept=".csv" required>
+            <span class="hint">{{ tr('Format: tanggal, nominal, kategori, merchant, dompet', 'Format: date, amount, category, merchant, wallet') }}</span>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="importBtn">{{ tr('Upload & Impor', 'Upload & Import') }}</button>
+        </form>
+        <div id="importResult" style="display:none; margin-top: 12px;"></div>
+      </details>
+
+      <div class="danger-zone" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <h3 class="card-title" style="color: var(--alert); margin-bottom: 4px;">{{ tr('Zona Bahaya: Hapus Akun & Semua Data', 'Danger Zone: Delete Account & All Data') }}</h3>
+        <p class="hint" style="color: var(--alert); margin-bottom: 10px;">
+          {{ tr('Semua data transaksi, dompet, target, budget, riwayat chat, dan akun akan dihapus permanen.', 'All transactions, wallets, goals, budgets, chat history, and account data will be permanently deleted.') }}
+        </p>
+        <form method="post" action="/settings/delete-account" class="form-grid"
+              onsubmit="return requestConfirm(this, '{{ tr('Hapus akun dan SEMUA data secara permanen? Tindakan ini tidak bisa dibatalkan.', 'Delete account and ALL data permanently? This cannot be undone.') }}')">
+          <div class="form-row">
+            <div class="field">
+              <label for="delete-password">{{ tr('Password', 'Password') }}</label>
+              <input id="delete-password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label for="delete-password-confirm">{{ tr('Ketik ulang password', 'Confirm password') }}</label>
+              <input id="delete-password-confirm" name="confirm_password" type="password" autocomplete="current-password" required>
+            </div>
+          </div>
+          <button class="btn btn-danger btn-block" type="submit">{{ tr('Hapus Semua Data & Akun', 'Delete All Data & Account') }}</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 5. Fitur Lanjutan -->
+    <div class="card" id="ai-bot">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">{{ tr('Fitur Lanjutan', 'Advanced Features') }}</h2>
+          <p class="card-sub">{{ tr('Asisten AI (BYOK), modul tambahan, & sinkronisasi Android', 'AI Assistant (BYOK), extra modules, & Android sync') }}</p>
+        </div>
+      </div>
+
+      <div class="form-grid" id="advanced-features">
         <div id="ai-cfg-banner" class="ai-status-banner is-warn">
-          <span id="ai-cfg-banner-text">Lengkapi API Router (Base URL, API Key, dan Model) untuk mulai chat.</span>
+          <span id="ai-cfg-banner-text">{{ tr('Lengkapi Endpoint, API Key, dan Model untuk mengaktifkan Asisten AI (BYOK).', 'Fill Endpoint, API Key, and Model to enable AI Assistant (BYOK).') }}</span>
         </div>
 
         <label class="switch-row">
-          <span>Aktifkan asisten AI</span>
+          <span>{{ tr('Aktifkan Asisten AI Web (BYOK)', 'Enable Web AI Assistant (BYOK)') }}</span>
           <input type="checkbox" id="ai-cfg-enabled" checked>
         </label>
 
+        <label class="switch-row">
+          <span>{{ tr('Tampilkan tombol mengambang Asisten AI', 'Show floating AI Assistant button') }}</span>
+          <input type="checkbox" id="ai-cfg-show-fab" checked>
+        </label>
+
+        <details>
+          <summary class="hint" style="cursor:pointer; margin:0; font-weight:600;">{{ tr('Panduan Setup Asisten AI (BYOK)', 'AI Assistant Setup Guide (BYOK)') }}</summary>
+          <ol class="hint" style="margin:8px 0 0 18px; line-height:1.6;">
+            <li>{{ tr('Pilih salah satu template provider atau isi Base URL router kompatibel OpenAI (/v1).', 'Pick a provider template or enter an OpenAI-compatible Base URL (/v1).') }}</li>
+            <li>{{ tr('Masukkan API Key pribadi Anda (disimpan lokal di browser, tidak disimpan di server).', 'Enter your personal API Key (stored locally in your browser, never on server).') }}</li>
+            <li>{{ tr('Klik Ambil daftar model lalu pilih model, atau ketik Model ID secara manual, kemudian Simpan.', 'Click Fetch models and choose one, or type a Model ID manually, then Save.') }}</li>
+          </ol>
+        </details>
+
         <div class="field">
-          <label>Template Cepat (Preset)</label>
+          <label>{{ tr('Template Provider', 'Provider Templates') }}</label>
           <div class="pill-group">
-            <button type="button" class="choice-pill ai-preset-btn"
-                    data-preset-name="OmniRoute"
-                    data-preset-url="http://localhost:20128/v1"
-                    data-preset-model="cbai/glm-5.3-flash">OmniRoute / Custom</button>
             <button type="button" class="choice-pill ai-preset-btn"
                     data-preset-name="OpenRouter"
                     data-preset-url="https://openrouter.ai/api/v1"
@@ -86,28 +275,32 @@
                     data-preset-name="Ollama"
                     data-preset-url="http://127.0.0.1:11434/v1"
                     data-preset-model="qwen2.5:7b">Ollama</button>
+            <button type="button" class="choice-pill ai-preset-btn"
+                    data-preset-name="Custom Router"
+                    data-preset-url="https://api.your-provider.com/v1"
+                    data-preset-model="">Custom Router</button>
           </div>
         </div>
 
         <details>
-          <summary class="hint" style="cursor:pointer; margin:0; font-weight:600;">Impor JSON Konfigurasi Provider (Snippet OmniRoute)</summary>
+          <summary class="hint" style="cursor:pointer; margin:0; font-weight:600;">{{ tr('Impor JSON Konfigurasi Provider', 'Import Provider JSON Config') }}</summary>
           <div class="form-grid" style="margin-top: 10px;">
-            <textarea id="ai-json-import" rows="5" class="num-mono" style="font-size:12px;"
-                      placeholder='"provider": { "name": "OmniRoute", "options": { "baseURL": "http://localhost:20128/v1", "apiKey": "..." }, "models": { "cbai/glm-5.3-flash": {} } }'></textarea>
+            <textarea id="ai-json-import" rows="4" class="num-mono" style="font-size:12px;"
+                      placeholder='"provider": { "name": "Custom Router", "options": { "baseURL": "https://api.your-provider.com/v1", "apiKey": "..." }, "models": { "model-id": {} } }'></textarea>
             <div class="row-actions">
-              <button type="button" class="btn btn-sm" id="ai-btn-import-json">Impor JSON</button>
+              <button type="button" class="btn btn-sm" id="ai-btn-import-json">{{ tr('Impor JSON', 'Import JSON') }}</button>
             </div>
           </div>
         </details>
 
         <div class="form-row">
           <div class="field">
-            <label for="ai-cfg-name">Nama Provider</label>
-            <input id="ai-cfg-name" type="text" placeholder="OmniRoute">
+            <label for="ai-cfg-name">{{ tr('Nama Provider', 'Provider Name') }}</label>
+            <input id="ai-cfg-name" type="text" placeholder="OpenRouter / Custom Router">
           </div>
           <div class="field">
             <label for="ai-cfg-baseurl">Base URL Endpoint (/v1)</label>
-            <input id="ai-cfg-baseurl" type="url" placeholder="http://localhost:20128/v1">
+            <input id="ai-cfg-baseurl" type="url" placeholder="https://openrouter.ai/api/v1">
           </div>
         </div>
 
@@ -125,29 +318,30 @@
         <div id="ai-model-chips" class="pill-group" style="display:none;"></div>
 
         <div class="row-actions">
-          <button type="button" class="btn btn-sm" id="ai-btn-fetch-models">Ambil daftar model (/models)</button>
-          <button type="button" class="btn btn-sm btn-primary" id="ai-btn-save">Simpan</button>
-          <button type="button" class="btn btn-sm" id="ai-btn-test">Tes koneksi</button>
+          <button type="button" class="btn btn-sm" id="ai-btn-fetch-models">{{ tr('Ambil daftar model (/models)', 'Fetch models (/models)') }}</button>
+          <button type="button" class="btn btn-sm" id="ai-btn-browse-models" style="display:none;">{{ tr('Lihat & pilih semua model', 'Browse all models') }}</button>
+          <button type="button" class="btn btn-sm btn-primary" id="ai-btn-save">{{ tr('Simpan', 'Save') }}</button>
+          <button type="button" class="btn btn-sm" id="ai-btn-test">{{ tr('Tes koneksi', 'Test connection') }}</button>
         </div>
         <div id="ai-test-result" class="hint" style="margin:0;"></div>
 
         <label class="switch-row">
-          <span>Lewatkan via Proxy Server (bebas CORS / LAN / Tailscale)</span>
+          <span>{{ tr('Lewatkan via Proxy Server (hindari masalah CORS)', 'Route via Server Proxy (avoids browser CORS)') }}</span>
           <input type="checkbox" id="ai-cfg-proxy" checked>
         </label>
 
         <label class="switch-row">
-          <span>Streaming respons (SSE)</span>
+          <span>{{ tr('Streaming respons (SSE)', 'Stream responses (SSE)') }}</span>
           <input type="checkbox" id="ai-cfg-stream" checked>
         </label>
 
         <label class="switch-row">
-          <span>Tampilkan proses berpikir (reasoning)</span>
+          <span>{{ tr('Tampilkan proses berpikir (reasoning)', 'Show reasoning process') }}</span>
           <input type="checkbox" id="ai-cfg-reasoning" checked>
         </label>
 
         <div class="field">
-          <label>Batas riwayat pesan dikirim</label>
+          <label>{{ tr('Batas riwayat pesan dikirim', 'Message history context limit') }}</label>
           <div class="pill-group" id="ai-history-pills">
             <button type="button" class="choice-pill" data-history-limit="6">6</button>
             <button type="button" class="choice-pill active" data-history-limit="12">12</button>
@@ -157,198 +351,120 @@
         </div>
 
         <div class="field">
-          <label for="ai-cfg-extra-prompt">Instruksi tambahan (opsional)</label>
-          <textarea id="ai-cfg-extra-prompt" rows="2" placeholder="Contoh: Jawab ringkas dengan bahasa Indonesia santai."></textarea>
+          <label for="ai-cfg-extra-prompt">{{ tr('Instruksi tambahan (opsional)', 'Extra instructions (optional)') }}</label>
+          <textarea id="ai-cfg-extra-prompt" rows="2" placeholder="{{ tr('Contoh: Jawab ringkas dengan bahasa Indonesia santai.', 'Example: Keep answers concise and friendly.') }}"></textarea>
         </div>
 
         <div class="row-actions" style="justify-content: space-between; padding-top: 4px;">
-          <a href="/chats" class="btn btn-sm btn-ghost">Buka riwayat chat</a>
-          <button type="button" class="btn btn-sm btn-danger" id="ai-btn-clear-chats">Hapus semua riwayat chat</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Akun</h2>
-          <p class="card-sub">{{ user.username }}</p>
+          <a href="/chats" class="btn btn-sm btn-ghost">{{ tr('Buka riwayat chat', 'Open chat history') }}</a>
+          <button type="button" class="btn btn-sm btn-danger" id="ai-btn-clear-chats">{{ tr('Hapus semua riwayat chat', 'Clear all chat history') }}</button>
         </div>
       </div>
 
-      <form method="post" action="/settings/password" class="form-grid">
-        <div class="field">
-          <label for="current-password">Password sekarang</label>
-          <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+      <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <h3 class="card-title" style="margin-bottom: 8px;">{{ tr('Pintasan Modul & Sync Android', 'Module Shortcuts & Android Sync') }}</h3>
+        <div class="feature-links-grid">
+          <a class="feature-link-pill" href="/tags">{{ ui_icon('tag', 15) }} <span>{{ tr('Jelajah Tag', 'Explore Tags') }}</span></a>
+          <a class="feature-link-pill" href="/notifications">{{ ui_icon('info', 15) }} <span>{{ tr('Pusat Notifikasi', 'Notifications') }}</span></a>
+          <a class="feature-link-pill" href="/receivables">{{ ui_icon('talangan', 15) }} <span>{{ tr('Hutang / Talangan', 'Debts / Loans') }}</span></a>
+          <a class="feature-link-pill" href="/installments">{{ ui_icon('cicilan', 15) }} <span>{{ tr('Cicilan', 'Installments') }}</span></a>
+          <a class="feature-link-pill" href="/subscriptions">{{ ui_icon('langganan', 15) }} <span>{{ tr('Langganan', 'Subscriptions') }}</span></a>
+          <a class="feature-link-pill" href="/wishlist">{{ ui_icon('wishlist', 15) }} <span>{{ tr('Wishlist', 'Wishlist') }}</span></a>
+          <a class="feature-link-pill" href="/goals">{{ ui_icon('target', 15) }} <span>{{ tr('Target Tabungan', 'Savings Goals') }}</span></a>
         </div>
-        <div class="field">
-          <label for="new-password">Password baru</label>
-          <input id="new-password" name="new_password" type="password" minlength="12" autocomplete="new-password" required>
-          <span class="hint">Minimal 12 karakter. Semua sesi lain akan keluar.</span>
-        </div>
-        <button class="btn btn-primary" type="submit">Ganti password</button>
-      </form>
-    </div>
-
-    <div class="card danger-card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Hapus Akun</h2>
-          <p class="card-sub">Peringatan zona bahaya</p>
-        </div>
-      </div>
-
-      <form method="post" action="/settings/delete-account" class="form-grid"
-            onsubmit="return requestConfirm(this, 'Hapus akun dan SEMUA data secara permanen? Tindakan ini tidak bisa dibatalkan.')">
-        <div class="field">
-          <label for="delete-password">Password</label>
-          <input id="delete-password" name="password" type="password" autocomplete="current-password" required>
-        </div>
-        <div class="field">
-          <label for="delete-password-confirm">Ketik ulang password</label>
-          <input id="delete-password-confirm" name="confirm_password" type="password" autocomplete="current-password" required>
-        </div>
-        <p class="hint" style="color: var(--danger); margin-bottom: 10px;">
-          Semua data transaksi, dompet, target, budget, riwayat chat, dan akun akan dihapus permanen. Aksi tidak bisa dibatalkan.
+        <p class="hint" style="margin-top: 10px;">
+          {{ tr('Endpoint Sinkronisasi Android:', 'Android Sync Endpoint:') }}
+          <code class="num-mono">/api/v1/sync</code>
         </p>
-        <button class="btn btn-danger btn-block" type="submit">Hapus Akun Permanen</button>
-      </form>
+      </div>
     </div>
-  </div>
 
-  <div class="stack">
-    <div class="card">
+    <!-- 6. Bantuan & Tentang -->
+    <div class="card" id="help-about">
       <div class="card-head">
         <div>
-          <h2 class="card-title">Integrasi &amp; Sinkronisasi</h2>
-          <p class="card-sub">Status layanan dan sinkronisasi Android v1.0.13</p>
+          <h2 class="card-title">{{ tr('Bantuan & Tentang', 'Help & About') }}</h2>
+          <p class="card-sub">{{ tr('Informasi server, privasi data, dan ringkasan sistem', 'Server info, data privacy, and system overview') }}</p>
         </div>
+        <span class="badge badge-ok">v{{ app_version }}</span>
       </div>
 
       <div class="info-list">
         <div class="info-row">
-          <span>Versi aplikasi</span>
+          <span>{{ tr('Versi aplikasi', 'App version') }}</span>
           <span class="muted num-mono">v{{ app_version }}</span>
         </div>
         <div class="info-row">
-          <span>Sinkronisasi Mobile</span>
-          <span class="badge badge-ok">Aktif (v1.0.13)</span>
+          <span>{{ tr('Sinkronisasi Mobile', 'Mobile Sync') }}</span>
+          <span class="badge badge-ok">{{ tr('Aktif', 'Active') }} (v{{ app_version }})</span>
         </div>
         <div class="info-row">
-          <span>Bot Telegram</span>
-          <span class="badge {% if telegram_active %}badge-ok{% else %}badge-off{% endif %}">
-            {{ 'Aktif' if telegram_active else 'Belum diatur' }}
-          </span>
-        </div>
-        <div class="info-row">
-          <span>Zona waktu</span>
+          <span>{{ tr('Zona waktu', 'Timezone') }}</span>
           <span class="muted">{{ timezone }}</span>
         </div>
         <div class="info-row">
-          <span>Merchant tersimpan</span>
+          <span>{{ tr('Transaksi tersimpan', 'Stored transactions') }}</span>
+          <span class="muted num">{{ transaction_count }}</span>
+        </div>
+        <div class="info-row">
+          <span>{{ tr('Merchant tersimpan', 'Saved merchants') }}</span>
           <span class="muted num">{{ merchant_count }}</span>
         </div>
       </div>
-    </div>
 
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Sumber kategori</h2>
-          <p class="card-sub">{{ transaction_count }} transaksi tersimpan</p>
-        </div>
-      </div>
-
-      {% set labels = {
-        'merchant': 'Ingatan merchant',
-        'fuzzy': 'Mirip merchant',
-        'rule': 'Aturan keyword',
-        'ai': 'Asisten AI',
-        'api': 'REST API',
-        'none': 'Tidak terdeteksi',
-        'manual': 'Diisi manual'
-      } %}
+      <p class="hint" style="margin-top: 12px;">
+        {{ tr('Privasi terjaga: seluruh data keuangan disimpan di server self-hosted milik Anda sendiri. Kredensial AI BYOK tidak pernah dikirim ke penyimpanan server.', 'Privacy first: all financial records remain on your self-hosted server. BYOK AI credentials are stored only in your browser.') }}
+      </p>
 
       {% if sources %}
-        <div class="stack">
-          {% for item in sources %}
-            <div class="budget-row">
-              <div class="budget-head">
-                <span class="legend-name">{{ labels.get(item.name, item.name) }}</span>
-                <span class="num muted">{{ item.count }} &middot; {{ item.pct }}%</span>
+        <details style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+          <summary style="cursor: pointer; font-weight: 600; font-size: 0.9rem;">{{ tr('Sumber Kategori Transaksi', 'Transaction Category Sources') }}</summary>
+          {% set labels = {
+            'merchant': tr('Ingatan merchant', 'Merchant memory'),
+            'fuzzy': tr('Mirip merchant', 'Similar merchant'),
+            'rule': tr('Aturan keyword', 'Keyword rule'),
+            'ai': tr('Asisten AI', 'AI Assistant'),
+            'api': 'REST API',
+            'none': tr('Tidak terdeteksi', 'Undetected'),
+            'manual': tr('Diisi manual', 'Manual entry')
+          } %}
+          <div class="stack" style="margin-top: 10px;">
+            {% for item in sources %}
+              <div class="budget-row">
+                <div class="budget-head">
+                  <span class="legend-name">{{ labels.get(item.name, item.name) }}</span>
+                  <span class="num muted">{{ item.count }} &middot; {{ item.pct }}%</span>
+                </div>
+                <div class="bar">
+                  <span style="width: {{ item.pct }}%"></span>
+                </div>
               </div>
-              <div class="bar">
-                <span style="width: {{ item.pct }}%"></span>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="empty">
-          <strong>Belum ada data</strong>
-          Statistik muncul setelah ada transaksi.
-        </div>
+            {% endfor %}
+          </div>
+        </details>
       {% endif %}
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Export</h2>
-          <p class="card-sub">Unduh transaksi bulan berjalan</p>
-        </div>
-      </div>
-      <div class="stack" style="gap:10px;">
-        <a class="btn btn-block" href="/export.xlsx">Download Excel bulan ini</a>
-        <a class="btn btn-block" href="/export/transaksi.csv">Download CSV transaksi (bisa di-import)</a>
-      </div>
-      <p class="hint">
-        Export hanya berisi transaksi. Saat di-import ulang, dompet dan kategori
-        dibuat otomatis dari transaksi — termasuk jenis dompetnya (tunai/bank/e-wallet).
-      </p>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Import CSV</h2>
-          <p class="card-sub">Upload transaksi dari file CSV</p>
-        </div>
-      </div>
-
-      <form id="importForm" class="form-grid" data-ajax="1">
-        <div class="field">
-          <label for="csvFile">Pilih file CSV</label>
-          <input type="file" id="csvFile" accept=".csv" required>
-          <span class="hint">Format: tanggal, nominal, kategori, merchant, dompet</span>
-        </div>
-        <button type="submit" class="btn btn-primary btn-block" id="importBtn">Upload &amp; Import</button>
-      </form>
-
-      <div id="importResult" style="display:none; margin-top: 12px;"></div>
-
-      <details style="margin-top: 12px;">
-        <summary style="cursor: pointer; color: var(--muted); font-size: 0.875rem;">Format CSV</summary>
-        <div style="margin-top: 8px; padding: 12px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 10px; font-size: 0.85rem;">
-          <p style="margin: 0 0 6px;"><strong>Header (baris pertama):</strong></p>
-          <code>tanggal,nominal,kategori,merchant,dompet</code>
-
-          <p style="margin: 12px 0 6px;"><strong>Contoh data:</strong></p>
-          <code>2024-11-01,50000,Makanan,Indomaret,Cash<br>
-          01/11/2024,100000,Transport,Grab,GoPay</code>
-
-          <p style="margin: 12px 0 0; color: var(--muted);">
-            • Kolom wajib: <strong>nominal</strong><br>
-            • Tanggal format: YYYY-MM-DD atau DD/MM/YYYY<br>
-            • Kategori otomatis dibuat jika belum ada<br>
-            • Dompet di file otomatis dibuat dan langsung terhubung ke transaksi<br>
-            • Saldo dompet dihitung ulang dari transaksi setelah import
-          </p>
-        </div>
-      </details>
     </div>
   </div>
 </section>
+
+<!-- Dialog Pemilih Semua Model AI -->
+<dialog id="ai-models-dialog" class="catat-dialog catat-dialog-wide">
+  <div class="dialog-head">
+    <h2 id="ai-models-dialog-title">{{ tr('Pilih Model AI', 'Select AI Model') }}</h2>
+    <button class="btn btn-icon btn-ghost" type="button" onclick="document.getElementById('ai-models-dialog').close()" aria-label="{{ tr('Tutup', 'Close') }}">&times;</button>
+  </div>
+  <div class="dialog-body form-grid">
+    <div class="field">
+      <label for="ai-models-search">{{ tr('Cari model', 'Search models') }}</label>
+      <input id="ai-models-search" type="search" placeholder="{{ tr('Cari kata kunci (mis. gemini, claude, flash)', 'Search keyword (e.g. gpt, claude, flash)') }}">
+    </div>
+    <div id="ai-models-prefixes" class="pill-group"></div>
+    <div id="ai-models-full-list" class="models-picker-list"></div>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-ghost" onclick="document.getElementById('ai-models-dialog').close()">{{ tr('Tutup', 'Close') }}</button>
+  </div>
+</dialog>
 
 <script>
 document.getElementById('importForm').addEventListener('submit', async (e) => {
@@ -360,9 +476,10 @@ document.getElementById('importForm').addEventListener('submit', async (e) => {
 
   const btn = document.getElementById('importBtn');
   const result = document.getElementById('importResult');
+  const isEn = document.documentElement.dataset.lang === 'en';
 
   btn.disabled = true;
-  btn.textContent = 'Mengimport...';
+  btn.textContent = isEn ? 'Importing...' : 'Mengimpor...';
   result.style.display = 'none';
 
   try {
@@ -377,7 +494,7 @@ document.getElementById('importForm').addEventListener('submit', async (e) => {
     const data = await res.json();
 
     if (!res.ok) {
-      throw new Error(data.detail || 'Import gagal');
+      throw new Error(data.detail || (isEn ? 'Import failed' : 'Impor gagal'));
     }
 
     result.style.display = 'block';
@@ -385,30 +502,35 @@ document.getElementById('importForm').addEventListener('submit', async (e) => {
     result.innerHTML = '';
     const box = document.createElement('div');
     const title = document.createElement('strong');
-    title.textContent = 'Import berhasil!';
+    title.textContent = isEn ? 'Import successful!' : 'Impor berhasil!';
     box.appendChild(title);
     box.appendChild(document.createElement('br'));
-    box.appendChild(document.createTextNode(`${data.imported} transaksi berhasil diimport`));
+    box.appendChild(document.createTextNode(
+      isEn ? `${data.imported} transactions imported` : `${data.imported} transaksi berhasil diimpor`
+    ));
     if (data.errors > 0) {
       box.appendChild(document.createElement('br'));
       const warn = document.createElement('span');
       warn.style.color = 'var(--complementary)';
-      warn.textContent = `${data.errors} baris error`;
+      warn.textContent = isEn ? `${data.errors} error rows` : `${data.errors} baris error`;
       box.appendChild(warn);
     }
     if (data.accounts_created && data.accounts_created.length) {
       box.appendChild(document.createElement('br'));
-      box.appendChild(document.createTextNode(`Dompet dibuat: ${data.accounts_created.join(', ')}`));
+      box.appendChild(document.createTextNode(
+        (isEn ? 'Wallets created: ' : 'Dompet dibuat: ') + data.accounts_created.join(', ')
+      ));
     }
     if (data.wallets && data.wallets.length) {
       box.appendChild(document.createElement('br'));
       box.appendChild(document.createElement('br'));
       const wLabel = document.createElement('strong');
-      wLabel.textContent = 'Saldo dompet:';
+      wLabel.textContent = isEn ? 'Wallet balances:' : 'Saldo dompet:';
       box.appendChild(wLabel);
       data.wallets.forEach((w) => {
         box.appendChild(document.createElement('br'));
-        box.appendChild(document.createTextNode(`${w.name}: ${new Intl.NumberFormat('id-ID').format(w.balance)}`));
+        const fmtBal = window.catatFormatCurrency ? window.catatFormatCurrency(w.balance) : String(w.balance);
+        box.appendChild(document.createTextNode(`${w.name}: ${fmtBal}`));
       });
     }
     result.appendChild(box);
@@ -419,7 +541,7 @@ document.getElementById('importForm').addEventListener('submit', async (e) => {
     result.textContent = err.message;
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Upload & Import';
+    btn.textContent = isEn ? 'Upload & Import' : 'Upload & Impor';
   }
 });
 </script>

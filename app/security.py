@@ -121,6 +121,16 @@ def require_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
+def is_https_request(request: Request) -> bool:
+    """Deteksi HTTPS langsung atau di balik reverse proxy (Cloudflare Tunnel)."""
+    if settings.cookie_secure:
+        return True
+    if request.url.scheme == "https":
+        return True
+    fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return fwd_proto == "https"
+
+
 def check_origin(request: Request) -> None:
     """Cegah CSRF sederhana: origin/referer harus sama dengan host kita."""
     # Skip check untuk localhost development
@@ -129,5 +139,13 @@ def check_origin(request: Request) -> None:
     origin = request.headers.get("origin") or request.headers.get("referer")
     if not origin:
         return
-    if urlparse(origin).hostname != request.url.hostname:
+    origin_host = urlparse(origin).hostname
+    allowed_hosts = {request.url.hostname}
+    fwd_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+    if fwd_host:
+        allowed_hosts.add(fwd_host.split(":")[0].lower())
+    host_hdr = (request.headers.get("host") or "").split(":")[0].strip().lower()
+    if host_hdr:
+        allowed_hosts.add(host_hdr)
+    if (origin_host or "").lower() not in {h.lower() for h in allowed_hosts if h}:
         raise HTTPException(status_code=400, detail="Origin tidak valid")

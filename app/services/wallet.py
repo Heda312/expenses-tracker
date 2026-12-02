@@ -55,6 +55,12 @@ def _flows(db: Session):
                 func.sum(case((Transaction.kind == "expense", Transaction.amount), else_=0)), 0
             ).label("expense"),
             func.coalesce(
+                func.sum(case((Transaction.kind == "receivable", Transaction.amount), else_=0)), 0
+            ).label("receivable_out"),
+            func.coalesce(
+                func.sum(case((Transaction.kind == "repayment", Transaction.amount), else_=0)), 0
+            ).label("repayment_in"),
+            func.coalesce(
                 func.sum(case((Transaction.kind == "transfer", Transaction.amount), else_=0)), 0
             ).label("transfer_out"),
             func.count(Transaction.id).label("out_count"),
@@ -82,7 +88,8 @@ def balances(db: Session, include_archived: bool = False) -> list[dict]:
     """Hitung saldo semua dompet dari transaksi.
 
     Return list of dict: id, name, kind, archived, opening_balance,
-    income, expense, transfer_out, transfer_in, transaction_count, balance.
+    income, expense, receivable_out, repayment_in, transfer_out, transfer_in,
+    transaction_count, balance.
     """
     outgoing, incoming = _flows(db)
 
@@ -97,6 +104,8 @@ def balances(db: Session, include_archived: bool = False) -> list[dict]:
             Account.balance_updated_at,
             func.coalesce(outgoing.c.income, 0).label("income"),
             func.coalesce(outgoing.c.expense, 0).label("expense"),
+            func.coalesce(outgoing.c.receivable_out, 0).label("receivable_out"),
+            func.coalesce(outgoing.c.repayment_in, 0).label("repayment_in"),
             func.coalesce(outgoing.c.transfer_out, 0).label("transfer_out"),
             func.coalesce(outgoing.c.out_count, 0).label("out_count"),
             func.coalesce(incoming.c.transfer_in, 0).label("transfer_in"),
@@ -114,7 +123,9 @@ def balances(db: Session, include_archived: bool = False) -> list[dict]:
         balance = (
             int(row.opening_balance or 0)
             + int(row.income or 0)
+            + int(row.repayment_in or 0)
             - int(row.expense or 0)
+            - int(row.receivable_out or 0)
             - int(row.transfer_out or 0)
             + int(row.transfer_in or 0)
         )
@@ -127,6 +138,8 @@ def balances(db: Session, include_archived: bool = False) -> list[dict]:
                 "opening_balance": int(row.opening_balance or 0),
                 "income": int(row.income or 0),
                 "expense": int(row.expense or 0),
+                "receivable_out": int(row.receivable_out or 0),
+                "repayment_in": int(row.repayment_in or 0),
                 "transfer_out": int(row.transfer_out or 0),
                 "transfer_in": int(row.transfer_in or 0),
                 "transaction_count": int(row.out_count or 0) + int(row.in_count or 0),

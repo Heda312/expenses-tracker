@@ -4,10 +4,12 @@ Database selalu menyimpan UTC (naive). Tampilan dan input pengguna
 selalu memakai zona waktu dari .env (default Asia/Jakarta).
 """
 
+import calendar
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.config import settings
+from app.i18n import current_lang
 
 TZ = ZoneInfo(settings.timezone)
 
@@ -27,8 +29,13 @@ MONTH_NAMES = {
 }
 
 MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+MONTH_LABELS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 DATE_FORMAT = "%d %b %Y"
+
+
+def month_labels_active() -> list[str]:
+    return MONTH_LABELS_EN if current_lang() == "en" else MONTH_LABELS
 
 
 def now_local() -> datetime:
@@ -55,18 +62,57 @@ def now_utc() -> datetime:
     return to_utc(now_local())
 
 
+def iso_wib(dt: datetime | None) -> str | None:
+    """Konversi datetime DB (UTC naive / aware) ke string ISO +07:00 presisi detik."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    local = dt.astimezone(TZ).replace(microsecond=0)
+    raw = local.strftime("%Y-%m-%dT%H:%M:%S%z")
+    if len(raw) >= 5 and raw[-5] in ("+", "-"):
+        return f"{raw[:-2]}:{raw[-2:]}"
+    return raw
+
+
+def parse_instant(raw: str | None) -> datetime | None:
+    """Terima '...Z' maupun '...+07:00' lalu kembalikan UTC-aware untuk perbandingan LWW."""
+    if not raw or not str(raw).strip():
+        return None
+    norm = str(raw).strip()
+    if norm.endswith("Z"):
+        norm = norm[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(norm)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=TZ)
+    return dt.astimezone(timezone.utc)
+
+
+def parse_to_utc_naive(raw: str | None) -> datetime:
+    """Parse ISO string (Z atau +07:00 atau naive) menjadi UTC naive."""
+    parsed = parse_instant(raw)
+    if parsed is None:
+        return datetime.now(timezone.utc).replace(tzinfo=None)
+    return parsed.replace(tzinfo=None)
+
+
 def format_dt(dt_utc: datetime | None) -> str:
     if dt_utc is None:
         return "-"
     local = to_local(dt_utc)
-    return f"{local.day} {MONTH_LABELS[local.month - 1]} {local.year} {local:%H:%M}"
+    months = month_labels_active()
+    return f"{local.day} {months[local.month - 1]} {local.year}, {local:%H.%M}"
 
 
 def format_date(dt_utc: datetime | None) -> str:
     if dt_utc is None:
         return "-"
     local = to_local(dt_utc)
-    return f"{local.day} {MONTH_LABELS[local.month - 1]} {local.year}"
+    months = month_labels_active()
+    return f"{local.day} {months[local.month - 1]} {local.year}"
 
 
 def current_period() -> str:
@@ -106,7 +152,8 @@ def shift_period(period: str, months: int) -> str:
 
 def period_label(period: str) -> str:
     year, month = int(period[:4]), int(period[5:])
-    return f"{MONTH_LABELS[month - 1]} {year}"
+    months = month_labels_active()
+    return f"{months[month - 1]} {year}"
 
 
 def parse_date(raw: str | None, base: date | None = None) -> date | None:
@@ -207,3 +254,60 @@ def to_local_datetime(day: date, at: time | None = None) -> datetime:
     """Gabungkan tanggal + jam lokal menjadi datetime UTC naive."""
     local = datetime.combine(day, at or now_local().time().replace(microsecond=0), tzinfo=TZ)
     return to_utc(local)
+
+
+def clamped_day_of_month(year: int, month: int, day: int) -> int:
+    """Batasi tanggal ke jumlah hari maksimum di bulan/tahun tersebut."""
+    max_day = calendar.monthrange(year, month)[1]
+    return max(1, min(int(day), max_day))
+
+
+def add_months(year: int, month: int, delta: int) -> tuple[int, int]:
+    """Geser (year, month) sebesar delta bulan."""
+    total = (year * 12 + (month - 1)) + delta
+    return total // 12, (total % 12) + 1
+
+
+def get_cycle_range(reference_date: date, cycle_start_day: int = 1) -> tuple[date, date]:
+    """Hitung rentang tanggal (start, end) inklusif untuk siklus gajian aktif."""
+    d = max(1, min(31, int(cycle_start_day or 1)))
+    y, m = reference_date.year, reference_date.month
+    if d == 1:
+        return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+
+    cur_start_day = clamped_day_of_month(y, m, d)
+    cur_start = date(y, m, cur_start_day)
+    if reference_date >= cur_start:
+        ny, nm = add_months(y, m, 1)
+        next_start = date(ny, nm, clamped_day_of_month(ny, nm, d))
+        return cur_start, next_start - timedelta(days=1)
+
+    py, pm = add_months(y, m, -1)
+    prev_start = date(py, pm, clamped_day_of_month(py, pm, d))
+    return prev_start, cur_start - timedelta(days=1)
+
+
+def cycle_period_key(reference_date: date, cycle_start_day: int = 1) -> str:
+    """Kunci YYYY-MM milik tanggal mulai siklus aktif (kompatibel dengan budgets.period)."""
+    start, _ = get_cycle_range(reference_date, cycle_start_day)
+    return start.strftime("%Y-%m")
+
+
+def cycle_bounds_for_period(period: str, cycle_start_day: int = 1) -> tuple[date, date]:
+    """Konversi kunci YYYY-MM menjadi rentang tanggal siklus (start, end) inklusif."""
+    y, m = int(period[:4]), int(period[5:])
+    d = max(1, min(31, int(cycle_start_day or 1)))
+    if d == 1:
+        return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+    start = date(y, m, clamped_day_of_month(y, m, d))
+    ny, nm = add_months(y, m, 1)
+    next_start = date(ny, nm, clamped_day_of_month(ny, nm, d))
+    return start, next_start - timedelta(days=1)
+
+
+def cycle_utc_bounds(period: str, cycle_start_day: int = 1) -> tuple[datetime, datetime]:
+    """Batas UTC naive [start, end) untuk satu siklus gajian YYYY-MM."""
+    start_date, end_date = cycle_bounds_for_period(period, cycle_start_day)
+    start_utc = to_utc(datetime.combine(start_date, time.min, tzinfo=TZ))
+    end_utc = to_utc(datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=TZ))
+    return start_utc, end_utc

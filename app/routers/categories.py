@@ -7,10 +7,23 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Category, category_color
 from app.security import require_user
-from app.services import cleanup, importer
+from app.services import cleanup, importer, ledger
 from app.templating import templates
 
 router = APIRouter()
+
+
+def _parse_optional_bool(raw: str | None) -> bool | None:
+    if raw is None:
+        return None
+    val = str(raw).strip().lower()
+    if not val:
+        return None
+    if val in ("1", "true", "on", "yes"):
+        return True
+    if val in ("0", "false", "off", "no"):
+        return False
+    return None
 
 
 @router.get("/categories")
@@ -46,6 +59,8 @@ def list_categories(
                 "kind": c.kind,
                 "color": c.color,
                 "sort_order": c.sort_order,
+                "is_fixed": c.is_fixed,
+                "effective_is_fixed": ledger.effective_category_is_fixed(c),
             }
             for c in categories
         ]
@@ -57,6 +72,7 @@ def create_category(
     name: str = Form(...),
     kind: str = Form("expense"),
     color: str = Form(None),
+    is_fixed: str | None = Form(None),
     db: Session = Depends(get_db),
     user=Depends(require_user),
 ):
@@ -76,11 +92,13 @@ def create_category(
     if not color or color == "#34d399":
         color = category_color(name)
     
+    fixed_val = _parse_optional_bool(is_fixed) if kind == "expense" else None
     category = Category(
         name=name,
         kind=kind,
         color=color,
-        sort_order=max_order + 1
+        sort_order=max_order + 1,
+        is_fixed=fixed_val,
     )
     db.add(category)
     db.commit()
@@ -91,6 +109,8 @@ def create_category(
         "name": category.name,
         "kind": category.kind,
         "color": category.color,
+        "is_fixed": category.is_fixed,
+        "effective_is_fixed": ledger.effective_category_is_fixed(category),
     }
 
 
@@ -99,6 +119,7 @@ def update_category(
     category_id: int,
     name: str = Form(None),
     color: str = Form(None),
+    is_fixed: str | None = Form(None),
     db: Session = Depends(get_db),
     user=Depends(require_user),
 ):
@@ -116,6 +137,11 @@ def update_category(
     
     if color:
         category.color = color
+
+    if category.kind != "expense":
+        category.is_fixed = None
+    elif is_fixed is not None:
+        category.is_fixed = _parse_optional_bool(is_fixed)
     
     db.commit()
     db.refresh(category)
@@ -125,6 +151,8 @@ def update_category(
         "name": category.name,
         "kind": category.kind,
         "color": category.color,
+        "is_fixed": category.is_fixed,
+        "effective_is_fixed": ledger.effective_category_is_fixed(category),
     }
 
 

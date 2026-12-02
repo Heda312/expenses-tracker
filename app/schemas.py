@@ -14,13 +14,14 @@ from app.services.money import parse_amount
 
 
 class TransactionInput(BaseModel):
-    kind: Literal["expense", "income", "transfer"] = "expense"
+    kind: Literal["expense", "income", "transfer", "receivable", "repayment"] = "expense"
     amount: int = Field(gt=0)
     account_id: int
     to_account_id: int | None = None
     category_id: int | None = None
     merchant: str | None = Field(default=None, max_length=120)
     note: str | None = Field(default=None, max_length=500)
+    tags: str | None = Field(default=None, max_length=300)
     occurred_at: datetime
 
     @field_validator("amount", mode="before")

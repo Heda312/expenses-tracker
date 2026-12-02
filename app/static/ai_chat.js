@@ -4,12 +4,13 @@
   "use strict";
 
   var CFG_KEY = "catat_ai_config";
+  var SHOW_FAB_KEY = "catat_show_ai_fab";
   var TITLES_KEY = "catat_chat_titles";
   var META_KEY = "catat_chat_meta";
 
   var DEFAULT_CFG = {
     enabled: true,
-    name: "OmniRoute",
+    name: "Custom Router",
     baseUrl: "",
     apiKey: "",
     model: "",
@@ -46,8 +47,21 @@
     syncFabStatus();
   }
 
+  function normalizeBaseUrl(raw) {
+    var cleaned = String(raw || "").trim().replace(/\/+$/, "");
+    if (!cleaned) return "";
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(cleaned)) {
+      if (/^(localhost|127\.0\.0\.1|\d{1,3}(?:\.\d{1,3}){3})(:\d+)?(\/|$)/i.test(cleaned)) {
+        cleaned = "http://" + cleaned;
+      } else {
+        cleaned = "https://" + cleaned;
+      }
+    }
+    return cleaned;
+  }
+
   function isConfigReady(cfg) {
-    var url = (cfg.baseUrl || "").trim();
+    var url = normalizeBaseUrl(cfg.baseUrl);
     var model = (cfg.model || "").trim();
     var key = (cfg.apiKey || "").trim();
     var isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url);
@@ -64,10 +78,11 @@
   }
 
   function formatIdr(n) {
+    if (window.catatFormatCurrency) return window.catatFormatCurrency(n);
     return "Rp " + Math.abs(Math.round(Number(n) || 0)).toLocaleString("id-ID");
   }
 
-  /* --------------------------------------------- Impor JSON OmniRoute */
+  /* --------------------------------------------- Impor JSON Provider */
   function balanceJsonDelimiters(text) {
     var stack = [];
     var inStr = false;
@@ -162,7 +177,7 @@
       reasoning: reasoningFlag,
     };
   }
-  window.parseOmniRouteJson = parseProviderJson;
+  window.parseProviderJson = parseProviderJson;
 
   /* -------------------------------------------- Safe Vanilla JS Markdown */
   function appendInlineNodes(parent, text) {
@@ -377,17 +392,18 @@
 
   /* ------------------------------------------- AI Proxy / Direct Client */
   async function fetchModels(baseUrl, apiKey, useProxy) {
+    var normUrl = normalizeBaseUrl(baseUrl);
     if (useProxy) {
       var res = await fetch("/api/ai-proxy/models", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ base_url: baseUrl, api_key: apiKey || "" }),
+        body: JSON.stringify({ base_url: normUrl, api_key: apiKey || "" }),
       });
       var data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Gagal mengambil daftar model");
       return data.models || [];
     } else {
-      var target = baseUrl.replace(/\/+$/, "") + "/models";
+      var target = normUrl.replace(/\/+$/, "") + "/models";
       var headers = { Accept: "application/json" };
       if (apiKey) headers["Authorization"] = "Bearer " + apiKey;
       var directRes = await fetch(target, { headers: headers });
@@ -403,20 +419,21 @@
   }
 
   async function callChatApi(cfg, payload, signal, onChunk) {
+    var normUrl = normalizeBaseUrl(cfg.baseUrl);
     var res;
     if (cfg.useProxy !== false) {
       res = await fetch("/api/ai-proxy/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          base_url: cfg.baseUrl,
+          base_url: normUrl,
           api_key: cfg.apiKey || "",
           payload: payload,
         }),
         signal: signal,
       });
     } else {
-      var target = cfg.baseUrl.replace(/\/+$/, "");
+      var target = normUrl.replace(/\/+$/, "");
       if (!/\/chat\/completions$/.test(target)) target += "/chat/completions";
       var headers = { "Content-Type": "application/json" };
       if (cfg.apiKey) headers["Authorization"] = "Bearer " + cfg.apiKey;
@@ -488,6 +505,7 @@
 
     var cfg = getConfig();
     var elEnabled = document.getElementById("ai-cfg-enabled");
+    var elShowFab = document.getElementById("ai-cfg-show-fab");
     var elName = document.getElementById("ai-cfg-name");
     var elBaseUrl = document.getElementById("ai-cfg-baseurl");
     var elApiKey = document.getElementById("ai-cfg-apikey");
@@ -499,25 +517,126 @@
     var elBanner = document.getElementById("ai-cfg-banner");
     var elBannerText = document.getElementById("ai-cfg-banner-text");
     var elChips = document.getElementById("ai-model-chips");
+    var elBrowseModels = document.getElementById("ai-btn-browse-models");
+    var elModelsDialog = document.getElementById("ai-models-dialog");
+    var elModelsTitle = document.getElementById("ai-models-dialog-title");
+    var elModelsSearch = document.getElementById("ai-models-search");
+    var elModelsPrefixes = document.getElementById("ai-models-prefixes");
+    var elModelsFullList = document.getElementById("ai-models-full-list");
     var elTestRes = document.getElementById("ai-test-result");
+    var activePrefixFilter = "";
+
+    function renderFullModelPicker(list, selected) {
+      if (!elModelsFullList || !elModelsPrefixes) return;
+      var all = list || [];
+      if (elModelsTitle) elModelsTitle.textContent = "Pilih Model AI (" + all.length + ")";
+
+      var prefixes = [];
+      all.forEach(function (m) {
+        if (m.indexOf("/") !== -1) {
+          var p = m.split("/")[0];
+          if (prefixes.indexOf(p) === -1) prefixes.push(p);
+        }
+      });
+
+      elModelsPrefixes.textContent = "";
+      var allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = "choice-pill" + (!activePrefixFilter ? " active" : "");
+      allBtn.textContent = "Semua (" + all.length + ")";
+      allBtn.addEventListener("click", function () {
+        activePrefixFilter = "";
+        renderFullModelPicker(all, elModel.value);
+      });
+      elModelsPrefixes.appendChild(allBtn);
+
+      prefixes.slice(0, 12).forEach(function (pref) {
+        var pb = document.createElement("button");
+        pb.type = "button";
+        pb.className = "choice-pill" + (activePrefixFilter === pref ? " active" : "");
+        pb.textContent = pref;
+        pb.addEventListener("click", function () {
+          activePrefixFilter = pref;
+          renderFullModelPicker(all, elModel.value);
+        });
+        elModelsPrefixes.appendChild(pb);
+      });
+
+      var q = (elModelsSearch ? elModelsSearch.value : "").trim().toLowerCase();
+      var filtered = all.filter(function (m) {
+        if (activePrefixFilter && m.indexOf(activePrefixFilter + "/") !== 0) return false;
+        if (q && m.toLowerCase().indexOf(q) === -1) return false;
+        return true;
+      });
+
+      elModelsFullList.textContent = "";
+      if (!filtered.length) {
+        var empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = "Tidak ada model yang cocok dengan pencarian.";
+        elModelsFullList.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach(function (m) {
+        var rowBtn = document.createElement("button");
+        rowBtn.type = "button";
+        rowBtn.className = "model-pick-row" + (m === selected ? " active" : "");
+        var nameSpan = document.createElement("span");
+        nameSpan.textContent = m;
+        rowBtn.appendChild(nameSpan);
+        if (m === selected) {
+          var badge = document.createElement("span");
+          badge.className = "badge badge-ok";
+          badge.textContent = "Dipilih";
+          rowBtn.appendChild(badge);
+        }
+        rowBtn.addEventListener("click", function () {
+          elModel.value = m;
+          renderModelChips(all, m);
+          if (elModelsDialog) elModelsDialog.close();
+        });
+        elModelsFullList.appendChild(rowBtn);
+      });
+    }
 
     function renderModelChips(list, selected) {
       elChips.textContent = "";
-      if (!list || !list.length) {
+      var all = list || [];
+      if (elBrowseModels) {
+        elBrowseModels.style.display = all.length ? "inline-flex" : "none";
+        elBrowseModels.textContent = "Lihat & pilih semua model (" + all.length + ")";
+      }
+      if (!all.length) {
         elChips.style.display = "none";
         return;
       }
       elChips.style.display = "flex";
-      list.slice(0, 24).forEach(function (m) {
+      all.slice(0, 12).forEach(function (m) {
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "choice-pill" + (m === selected ? " active" : "");
         btn.textContent = m;
         btn.addEventListener("click", function () {
           elModel.value = m;
-          renderModelChips(list, m);
+          renderModelChips(all, m);
         });
         elChips.appendChild(btn);
+      });
+    }
+
+    if (elBrowseModels && elModelsDialog) {
+      elBrowseModels.addEventListener("click", function () {
+        activePrefixFilter = "";
+        if (elModelsSearch) elModelsSearch.value = "";
+        renderFullModelPicker(cfg.models || [], elModel.value);
+        elModelsDialog.showModal();
+        if (elModelsSearch) elModelsSearch.focus();
+      });
+    }
+    if (elModelsSearch) {
+      elModelsSearch.addEventListener("input", function () {
+        renderFullModelPicker(cfg.models || [], elModel.value);
       });
     }
 
@@ -534,7 +653,7 @@
       return {
         enabled: elEnabled.checked,
         name: elName.value.trim() || "Custom Router",
-        baseUrl: elBaseUrl.value.trim().replace(/\/+$/, ""),
+        baseUrl: normalizeBaseUrl(elBaseUrl.value),
         apiKey: elApiKey.value.trim(),
         model: elModel.value.trim(),
         models: cfg.models || [],
@@ -548,6 +667,11 @@
 
     function hydrateForm(c) {
       elEnabled.checked = c.enabled !== false;
+      if (elShowFab) {
+        var showFab = localStorage.getItem(SHOW_FAB_KEY) !== "0";
+        elShowFab.checked = showFab;
+        document.documentElement.classList.toggle("hide-ai-fab", !showFab);
+      }
       elName.value = c.name || "";
       elBaseUrl.value = c.baseUrl || "";
       elApiKey.value = c.apiKey || "";
@@ -564,6 +688,16 @@
     }
 
     hydrateForm(cfg);
+
+    if (elShowFab) {
+      elShowFab.addEventListener("change", function () {
+        var show = Boolean(elShowFab.checked);
+        try {
+          localStorage.setItem(SHOW_FAB_KEY, show ? "1" : "0");
+        } catch (_) {}
+        document.documentElement.classList.toggle("hide-ai-fab", !show);
+      });
+    }
 
     document.querySelectorAll(".ai-preset-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -691,6 +825,12 @@
   var inputEl = document.getElementById("ai-input");
   var btnSend = document.getElementById("ai-btn-send");
   var btnStop = document.getElementById("ai-btn-stop");
+  var btnAttach = document.getElementById("ai-btn-attach");
+  var imageInput = document.getElementById("ai-image-input");
+  var attachPreview = document.getElementById("ai-attach-preview");
+  var attachThumb = document.getElementById("ai-attach-thumb");
+  var attachName = document.getElementById("ai-attach-name");
+  var attachClear = document.getElementById("ai-attach-clear");
   var sessionsDrawer = document.getElementById("ai-sessions-drawer");
   var sessionsListEl = document.getElementById("ai-sessions-list");
 
@@ -698,18 +838,60 @@
   var activeMessages = [];
   var activeAbort = null;
   var cachedContext = null;
+  var pendingAttachment = null;
+
+  function clearAttachment() {
+    pendingAttachment = null;
+    if (imageInput) imageInput.value = "";
+    if (attachPreview) attachPreview.classList.remove("open");
+    if (attachThumb) attachThumb.src = "";
+  }
+
+  function compressImageToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Gagal membaca gambar")); };
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("Format gambar tidak didukung")); };
+        img.onload = function () {
+          var maxDim = 1280;
+          var w = img.width;
+          var h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          var canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   function syncFabStatus() {
     var cfg = getConfig();
+    var isEn = document.documentElement.dataset.lang === "en";
     if (fabDot) fabDot.classList.toggle("is-ready", isConfigReady(cfg));
     var pName = document.getElementById("ai-popup-provider");
     var mLabel = document.getElementById("ai-popup-model-label");
     var pDot = document.getElementById("ai-popup-dot");
-    if (pName) pName.textContent = cfg.name || "Asisten Catat";
+    if (pName) pName.textContent = cfg.name || (isEn ? "Catat Assistant" : "Asisten Catat");
     if (mLabel) {
       mLabel.textContent = isConfigReady(cfg)
-        ? cfg.model + " · tersinkron"
-        : "Belum disetel · klik Pengaturan API";
+        ? cfg.model + (isEn ? " · synced" : " · tersinkron")
+        : (isEn ? "Not configured · open API Settings" : "Belum disetel · klik Pengaturan API");
     }
     if (pDot) {
       pDot.style.background = isConfigReady(cfg) ? "var(--live)" : "var(--complementary)";
@@ -1110,7 +1292,8 @@
 
   async function sendMessage(text) {
     var trimmed = (text || "").trim();
-    if (!trimmed || activeAbort) return;
+    var attachment = pendingAttachment;
+    if ((!trimmed && !attachment) || activeAbort) return;
 
     var cfg = getConfig();
     if (!isConfigReady(cfg)) {
@@ -1118,12 +1301,16 @@
       return;
     }
 
+    var promptForUser = trimmed || "Baca struk/gambar ini dan usulkan catatan transaksinya dalam blok catat.";
+    var storedContent = attachment ? "[Foto struk] " + promptForUser : promptForUser;
+    clearAttachment();
+
     if (!activeSessionId) activeSessionId = uuid4();
     var userMsg = {
       local_id: uuid4(),
       session_id: activeSessionId,
       role: "user",
-      content: trimmed,
+      content: storedContent,
       created_at: new Date().toISOString(),
     };
     activeMessages.push(userMsg);
@@ -1155,7 +1342,16 @@
       var prior = activeMessages
         .slice(0, activeMessages.length - 1)
         .slice(-limit)
-        .map(function (m) {
+        .map(function (m, idx, arr) {
+          if (attachment && idx === arr.length - 1 && m.local_id === userMsg.local_id) {
+            return {
+              role: "user",
+              content: [
+                { type: "text", text: promptForUser },
+                { type: "image_url", image_url: { url: attachment.dataUrl } },
+              ],
+            };
+          }
           return { role: m.role, content: m.content };
         });
 
@@ -1291,11 +1487,117 @@
     if (sessionsDrawer) sessionsDrawer.classList.remove("open");
   }
 
+  function initDraggableFab() {
+    if (!fab) return;
+    var POS_KEY = "catat_ai_fab_pos";
+    var margin = 20;
+    var hasDragged = false;
+    var suppressNextClick = false;
+    var pointerId = null;
+    var startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    function clampRatio(r) {
+      return Math.max(0.1, Math.min(0.88, r));
+    }
+
+    function applyPos(edge, yRatio, animate) {
+      var w = fab.offsetWidth || 120;
+      var h = fab.offsetHeight || 44;
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      var safeY = 72;
+      var left = edge === "left" ? margin : Math.max(margin, vw - w - margin);
+      var maxTop = Math.max(safeY, vh - h - safeY);
+      var top = Math.max(safeY, Math.min(maxTop, Math.round(clampRatio(yRatio) * vh)));
+      if (animate) fab.classList.add("snap-anim");
+      else fab.classList.remove("snap-anim");
+      fab.style.right = "auto";
+      fab.style.bottom = "auto";
+      fab.style.left = left + "px";
+      fab.style.top = top + "px";
+    }
+
+    function restoreSavedPos() {
+      try {
+        var raw = localStorage.getItem(POS_KEY);
+        if (!raw) return;
+        var parsed = JSON.parse(raw);
+        if (parsed && (parsed.edge === "left" || parsed.edge === "right") && typeof parsed.yRatio === "number") {
+          applyPos(parsed.edge, parsed.yRatio, false);
+        }
+      } catch (_) {}
+    }
+
+    restoreSavedPos();
+    window.addEventListener("resize", restoreSavedPos);
+
+    fab.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== 0 && ev.pointerType === "mouse") return;
+      pointerId = ev.pointerId;
+      hasDragged = false;
+      var rect = fab.getBoundingClientRect();
+      startX = ev.clientX;
+      startY = ev.clientY;
+      origLeft = rect.left;
+      origTop = rect.top;
+      fab.classList.remove("snap-anim");
+      if (fab.setPointerCapture) {
+        try { fab.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    });
+
+    fab.addEventListener("pointermove", function (ev) {
+      if (pointerId === null || ev.pointerId !== pointerId) return;
+      var dx = ev.clientX - startX;
+      var dy = ev.clientY - startY;
+      if (!hasDragged && Math.hypot(dx, dy) < 6) return;
+      hasDragged = true;
+      fab.classList.add("is-dragging");
+      var w = fab.offsetWidth || 120;
+      var h = fab.offsetHeight || 44;
+      var nextLeft = Math.max(8, Math.min(window.innerWidth - w - 8, origLeft + dx));
+      var nextTop = Math.max(8, Math.min(window.innerHeight - h - 8, origTop + dy));
+      fab.style.right = "auto";
+      fab.style.bottom = "auto";
+      fab.style.left = nextLeft + "px";
+      fab.style.top = nextTop + "px";
+    });
+
+    function endDrag(ev) {
+      if (pointerId === null || ev.pointerId !== pointerId) return;
+      pointerId = null;
+      fab.classList.remove("is-dragging");
+      if (!hasDragged) return;
+      suppressNextClick = true;
+      setTimeout(function () { suppressNextClick = false; }, 120);
+      var rect = fab.getBoundingClientRect();
+      var edge = (rect.left + rect.width / 2) < (window.innerWidth / 2) ? "left" : "right";
+      var yRatio = clampRatio(rect.top / Math.max(1, window.innerHeight));
+      applyPos(edge, yRatio, true);
+      try {
+        localStorage.setItem(POS_KEY, JSON.stringify({ edge: edge, yRatio: yRatio }));
+      } catch (_) {}
+    }
+
+    fab.addEventListener("pointerup", endDrag);
+    fab.addEventListener("pointercancel", endDrag);
+
+    return function shouldSuppressClick() {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return true;
+      }
+      return false;
+    };
+  }
+
   function initPopup() {
     syncFabStatus();
     if (!fab || !overlay) return;
+    var shouldSuppressClick = initDraggableFab();
 
     fab.addEventListener("click", function () {
+      if (shouldSuppressClick()) return;
       var cfg = getConfig();
       if (!isConfigReady(cfg)) {
         window.location.href = "/settings#ai-bot";
@@ -1334,6 +1636,28 @@
       btnStop.addEventListener("click", function () {
         if (activeAbort) activeAbort.abort();
       });
+    }
+
+    if (btnAttach && imageInput) {
+      btnAttach.addEventListener("click", function () {
+        imageInput.click();
+      });
+      imageInput.addEventListener("change", async function () {
+        var file = imageInput.files && imageInput.files[0];
+        if (!file) return;
+        try {
+          var dataUrl = await compressImageToDataUrl(file);
+          pendingAttachment = { name: file.name || "struk.jpg", dataUrl: dataUrl };
+          if (attachThumb) attachThumb.src = dataUrl;
+          if (attachName) attachName.textContent = pendingAttachment.name;
+          if (attachPreview) attachPreview.classList.add("open");
+        } catch (err) {
+          window.showAlert(err.message || "Gagal memuat gambar", "error");
+        }
+      });
+    }
+    if (attachClear) {
+      attachClear.addEventListener("click", clearAttachment);
     }
 
     document.querySelectorAll("#ai-quick-prompts .choice-pill").forEach(function (chip) {

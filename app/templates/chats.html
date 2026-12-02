@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Riwayat Chat AI · {{ app_name }}{% endblock %}
+{% block title %}{{ tr('Riwayat Chat AI', 'AI Chat History') }} · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Riwayat Chat AI</h1>
-    <p class="muted">Transkrip percakapan yang tersinkron dua-arah dengan aplikasi Android</p>
+    <h1>{{ tr('Riwayat Chat AI', 'AI Chat History') }}</h1>
+    <p class="muted">{{ tr('Transkrip percakapan yang tersinkron dua-arah dengan aplikasi Android', 'Conversation transcripts synced two-way with the Android app') }}</p>
   </div>
   <div class="row-actions">
-    <button type="button" class="btn btn-primary btn-sm" id="chats-page-new">Chat baru</button>
-    <a class="btn btn-ghost btn-sm" href="/settings#ai-bot">Pengaturan Bot AI</a>
+    <button type="button" class="btn btn-primary btn-sm" id="chats-page-new">{{ tr('Chat baru', 'New chat') }}</button>
+    <a class="btn btn-ghost btn-sm" href="/settings#ai-bot">{{ tr('Pengaturan AI', 'AI Settings') }}</a>
   </div>
 </div>
 
@@ -17,8 +17,8 @@
   <div class="card">
     <div class="card-head">
       <div>
-        <h2 class="card-title">Sesi Percakapan</h2>
-        <p class="card-sub">{{ sessions|length }} sesi aktif</p>
+        <h2 class="card-title">{{ tr('Sesi Percakapan', 'Sessions') }}</h2>
+        <p class="card-sub">{{ sessions|length }} {{ tr('sesi aktif', 'active sessions') }}</p>
       </div>
     </div>
 
@@ -31,19 +31,19 @@
               <strong class="list-title-text chat-session-title" data-session-title-id="{{ s.session_id }}" style="display:block;">
                 {{ s.preview }}
               </strong>
-              <span class="cell-sub">{{ s.count }} pesan · {{ format_dt(s.updated_at) }}</span>
+              <span class="cell-sub">{{ s.count }} {{ tr('pesan', 'messages') }} · {{ format_dt(s.updated_at) }}</span>
             </a>
             <div class="row-actions" style="margin-top: 6px;">
-              <button type="button" class="btn btn-sm btn-ghost chat-rename-btn" data-session-id="{{ s.session_id }}">Ubah nama</button>
-              <button type="button" class="btn btn-sm btn-ghost btn-danger chat-delete-btn" data-session-id="{{ s.session_id }}">Hapus</button>
+              <button type="button" class="btn btn-sm btn-ghost chat-rename-btn" data-session-id="{{ s.session_id }}">{{ tr('Ubah nama', 'Rename') }}</button>
+              <button type="button" class="btn btn-sm btn-ghost btn-danger chat-delete-btn" data-session-id="{{ s.session_id }}">{{ tr('Hapus', 'Delete') }}</button>
             </div>
           </div>
         {% endfor %}
       </div>
     {% else %}
       <div class="empty">
-        <strong>Belum ada riwayat chat</strong>
-        Mulai percakapan lewat tombol Asisten AI di pojok kanan bawah atau dari HP.
+        <strong>{{ tr('Belum ada riwayat chat', 'No chat history yet') }}</strong>
+        {{ tr('Mulai percakapan lewat tombol Asisten AI di pojok kanan bawah atau dari HP.', 'Start a conversation using the AI Assistant button or from mobile.') }}
       </div>
     {% endif %}
   </div>
@@ -52,15 +52,15 @@
     <div class="card-head">
       <div>
         <h2 class="card-title" id="chats-active-title">
-          {% if active_session_id %}Transkrip Sesi{% else %}Pilih Sesi{% endif %}
+          {% if active_session_id %}{{ tr('Transkrip Sesi', 'Session Transcript') }}{% else %}{{ tr('Pilih Sesi', 'Select Session') }}{% endif %}
         </h2>
         <p class="card-sub">
-          {% if active_session_id %}ID: <code class="num-mono">{{ active_session_id[:12] }}</code>{% else %}Belum ada sesi dipilih{% endif %}
+          {% if active_session_id %}ID: <code class="num-mono">{{ active_session_id[:12] }}</code>{% else %}{{ tr('Belum ada sesi dipilih', 'No session selected') }}{% endif %}
         </p>
       </div>
       {% if active_session_id %}
         <button type="button" class="btn btn-sm btn-primary" id="chats-continue-popup" data-session-id="{{ active_session_id }}">
-          Lanjutkan di Popup
+          {{ tr('Lanjutkan di Popup', 'Continue in Popup') }}
         </button>
       {% endif %}
     </div>
@@ -77,18 +77,18 @@
               {% endif %}
             </div>
             <div class="ai-msg-meta">
-              <span>{{ 'Kamu' if m.role == 'user' else 'Asisten AI' }}</span>
+              <span>{{ tr('Kamu', 'You') if m.role == 'user' else tr('Asisten AI', 'AI Assistant') }}</span>
               <span>&middot;</span>
               <span>{{ format_dt(m.created_at or m.updated_at) }}</span>
-              <button type="button" class="btn btn-sm btn-ghost chat-copy-btn" data-copy-text="{{ m.content }}" style="padding: 2px 8px;">Salin</button>
+              <button type="button" class="btn btn-sm btn-ghost chat-copy-btn" data-copy-text="{{ m.content }}" style="padding: 2px 8px;">{{ tr('Salin', 'Copy') }}</button>
             </div>
           </div>
         {% endfor %}
       </div>
     {% else %}
       <div class="empty">
-        <strong>Belum ada pesan pada sesi ini</strong>
-        Pilih sesi di panel kiri atau klik Chat baru.
+        <strong>{{ tr('Belum ada pesan pada sesi ini', 'No messages in this session') }}</strong>
+        {{ tr('Pilih sesi di panel kiri atau klik Chat baru.', 'Pick a session on the left or click New chat.') }}
       </div>
     {% endif %}
   </div>

@@ -16,11 +16,15 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
 
+from app.i18n import tr
 from app.services.dates import (
     MONTH_LABELS,
     TZ,
     current_period,
+    cycle_bounds_for_period,
+    cycle_period_key,
     month_bounds,
+    month_labels_active,
     period_label,
     shift_period,
     today_local,
@@ -33,6 +37,14 @@ PERIOD_TABS = (
     ("year", "Tahun"),
     ("custom", "Rentang"),
     ("all", "Semua"),
+)
+
+PERIOD_TABS_I18N = (
+    ("week", "Minggu", "Week"),
+    ("month", "Bulan", "Month"),
+    ("year", "Tahun", "Year"),
+    ("custom", "Rentang", "Range"),
+    ("all", "Semua", "All"),
 )
 
 WEEK_RE = re.compile(r"^(\d{4})-W(\d{1,2})$")
@@ -85,18 +97,20 @@ class Period:
 
 
 def _date_label(value: date) -> str:
-    return f"{value.day} {MONTH_LABELS[value.month - 1]} {value.year}"
+    months = month_labels_active()
+    return f"{value.day} {months[value.month - 1]} {value.year}"
 
 
 def _range_label(start: date, end: date) -> str:
+    months = month_labels_active()
     if start == end:
         return _date_label(start)
     if start.year == end.year and start.month == end.month:
-        return f"{start.day}–{end.day} {MONTH_LABELS[start.month - 1]} {start.year}"
+        return f"{start.day}–{end.day} {months[start.month - 1]} {start.year}"
     if start.year == end.year:
         return (
-            f"{start.day} {MONTH_LABELS[start.month - 1]} – "
-            f"{end.day} {MONTH_LABELS[end.month - 1]} {end.year}"
+            f"{start.day} {months[start.month - 1]} – "
+            f"{end.day} {months[end.month - 1]} {end.year}"
         )
     return f"{_date_label(start)} – {_date_label(end)}"
 
@@ -108,20 +122,22 @@ def _utc_bounds(start_date: date, end_date: date) -> tuple[datetime, datetime]:
     return start, end
 
 
-def _month_period(key: str) -> Period | None:
+def _month_period(key: str, cycle_start_day: int = 1) -> Period | None:
     match = MONTH_RE.match(key)
     if not match:
         return None
     year, month = int(match.group(1)), int(match.group(2))
     if not (2000 <= year <= 2100 and 1 <= month <= 12):
         return None
-    start_date = date(year, month, 1)
-    if month == 12:
-        end_date = date(year, 12, 31)
+    d = max(1, min(31, int(cycle_start_day or 1)))
+    start_date, end_date = cycle_bounds_for_period(key, d)
+    if d == 1:
+        start, end = month_bounds(key)
+        label = period_label(key)
     else:
-        end_date = date(year, month + 1, 1) - timedelta(days=1)
-    start, end = month_bounds(key)
-    return Period("month", key, start, end, start_date, end_date, period_label(key))
+        start, end = _utc_bounds(start_date, end_date)
+        label = _range_label(start_date, end_date)
+    return Period("month", key, start, end, start_date, end_date, label)
 
 
 def _week_key(value: date) -> str:
@@ -152,7 +168,7 @@ def _year_period(key: str) -> Period | None:
     start_date = date(year, 1, 1)
     end_date = date(year, 12, 31)
     start, end = _utc_bounds(start_date, end_date)
-    return Period("year", key, start, end, start_date, end_date, f"Tahun {year}")
+    return Period("year", key, start, end, start_date, end_date, tr(f"Tahun {year}", f"Year {year}"))
 
 
 def _custom_period(start_raw: str | None, end_raw: str | None) -> Period:
@@ -182,7 +198,7 @@ def _parse_date(value: str | None) -> date | None:
 
 
 def _all_period() -> Period:
-    return Period("all", "all", None, None, None, None, "Semua waktu")
+    return Period("all", "all", None, None, None, None, tr("Semua waktu", "All time"))
 
 
 def _default_custom_period() -> Period:
@@ -198,14 +214,22 @@ def resolve_period(
     period: str | None = None,
     start: str | None = None,
     end: str | None = None,
+    *,
+    range_param: str | None = None,
+    anchor: str | None = None,
+    default_type: str = "month",
+    cycle_start_day: int = 1,
 ) -> Period:
     """Ubah query param mentah menjadi :class:`Period` yang valid.
 
-    Mendukung tautan lama ``?period=2026-11`` dan ``?period=all`` supaya
-    bookmark atau link dari halaman lain tetap berjalan.
+    Mendukung tautan lama ``?period=2026-11`` dan ``?period=all`` maupun param
+    baru ``?range=week|month|year|custom|all&anchor=YYYY-MM-DD`` serta siklus gajian.
     """
-    period_type = (period_type or "").strip().lower()
+    period_type = (period_type or range_param or "").strip().lower()
     period = (period or "").strip()
+    anchor_date = _parse_date(anchor)
+    d = max(1, min(31, int(cycle_start_day or 1)))
+    active_month_key = cycle_period_key(today_local(), d)
 
     if not period_type:
         if period == "all":
@@ -219,23 +243,31 @@ def resolve_period(
         elif start or end:
             period_type = "custom"
         else:
-            period_type = "month"
+            period_type = default_type or "month"
+
+    if not period and anchor_date is not None:
+        if period_type == "week":
+            period = _week_key(anchor_date)
+        elif period_type == "month":
+            period = cycle_period_key(anchor_date, d)
+        elif period_type == "year":
+            period = str(anchor_date.year)
 
     if period_type == "all":
         return _all_period()
     if period_type == "week":
-        return _week_period(period) or _week_period(_week_key(today_local())) or _month_period(current_period())
+        return _week_period(period) or _week_period(_week_key(today_local())) or _month_period(active_month_key, d)
     if period_type == "year":
-        return _year_period(period) or _year_period(str(today_local().year)) or _month_period(current_period())
+        return _year_period(period) or _year_period(str(today_local().year)) or _month_period(active_month_key, d)
     if period_type == "custom":
         return _custom_period(start, end)
-    return _month_period(period) or _month_period(current_period())
+    return _month_period(period, d) or _month_period(active_month_key, d)
 
 
-def shift_period_obj(period: Period, steps: int) -> Period | None:
+def shift_period_obj(period: Period, steps: int, cycle_start_day: int = 1) -> Period | None:
     """Geser periode untuk navigasi prev/next."""
     if period.type == "month":
-        return _month_period(shift_period(period.key, steps))
+        return _month_period(shift_period(period.key, steps), cycle_start_day)
     if period.type == "week" and period.start_date is not None:
         return _week_period(_week_key(period.start_date + timedelta(weeks=steps)))
     if period.type == "year":
@@ -243,7 +275,7 @@ def shift_period_obj(period: Period, steps: int) -> Period | None:
     return None
 
 
-def previous_period(period: Period) -> Period | None:
+def previous_period(period: Period, cycle_start_day: int = 1) -> Period | None:
     """Periode pembanding.
 
     Minggu/bulan/tahun memakai periode sebelumnya. Rentang manual memakai
@@ -259,17 +291,19 @@ def previous_period(period: Period) -> Period | None:
         return Period("custom", key, start, end, prev_start, prev_end, _range_label(prev_start, prev_end))
     if period.type == "all":
         return None
-    return shift_period_obj(period, -1)
+    return shift_period_obj(period, -1, cycle_start_day=cycle_start_day)
 
 
-def period_for_type(period_type: str, current: Period | None = None) -> Period:
+def period_for_type(period_type: str, current: Period | None = None, cycle_start_day: int = 1) -> Period:
     """Periode default saat pengguna berpindah tab jenis periode."""
+    d = max(1, min(31, int(cycle_start_day or 1)))
+    active_month_key = cycle_period_key(today_local(), d)
     if period_type == "all":
         return _all_period()
     if period_type == "week":
-        return _week_period(_week_key(today_local())) or _month_period(current_period())
+        return _week_period(_week_key(today_local())) or _month_period(active_month_key, d)
     if period_type == "year":
-        return _year_period(str(today_local().year)) or _month_period(current_period())
+        return _year_period(str(today_local().year)) or _month_period(active_month_key, d)
     if period_type == "custom":
         if current and current.has_range and not current.is_all and current.start_date and current.end_date:
             start, end = _utc_bounds(current.start_date, current.end_date)
@@ -284,7 +318,7 @@ def period_for_type(period_type: str, current: Period | None = None) -> Period:
                 _range_label(current.start_date, current.end_date),
             )
         return _default_custom_period()
-    return _month_period(current_period())
+    return _month_period(active_month_key, d)
 
 
 def period_href(base_path: str, period: Period, extra: dict[str, str] | None = None) -> str:
@@ -300,22 +334,23 @@ def build_period_context(
     period: Period,
     base_path: str,
     extra: dict[str, str] | None = None,
+    cycle_start_day: int = 1,
 ) -> dict:
     """Konteks siap pakai untuk partial ``_period_filter.html``."""
     tabs = []
-    for period_type, label in PERIOD_TABS:
-        target = period if period.type == period_type else period_for_type(period_type, period)
+    for period_type, label_id, label_en in PERIOD_TABS_I18N:
+        target = period if period.type == period_type else period_for_type(period_type, period, cycle_start_day)
         tabs.append(
             {
                 "type": period_type,
-                "label": label,
+                "label": tr(label_id, label_en),
                 "active": period.type == period_type,
                 "url": period_href(base_path, target, extra),
             }
         )
 
-    prev_period = shift_period_obj(period, -1)
-    next_period = shift_period_obj(period, 1)
+    prev_period = shift_period_obj(period, -1, cycle_start_day=cycle_start_day)
+    next_period = shift_period_obj(period, 1, cycle_start_day=cycle_start_day)
 
     params = period.params()
     extra_params = {key: value for key, value in (extra or {}).items() if value}

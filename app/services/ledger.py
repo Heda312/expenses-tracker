@@ -1,14 +1,54 @@
 """Perhitungan saldo, ringkasan bulanan, budget, dan data chart."""
 
+import re
+from datetime import datetime, timedelta
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.i18n import tr
 from app.models import Account, Budget, Category, Transaction
 from app.services import wallet
-from app.services.dates import current_period, month_bounds, period_label, shift_period, now_local, to_utc
-from datetime import datetime, timedelta
+from app.services.dates import current_period, cycle_utc_bounds, month_bounds, period_label, shift_period, now_local, to_utc
 
 ACTIVE = (Transaction.status == "confirmed", Transaction.deleted_at.is_(None))
+
+_FIXED_SUBSTRINGS = ("tagihan", "listrik", "internet", "paylater", "cicilan", "langganan")
+_FIXED_WORD_RE = re.compile(r"(^|[^a-z0-9])(air|kos|kost)([^a-z0-9]|$)")
+
+
+def heuristic_category_is_fixed(name: str | None, kind: str = "expense") -> bool:
+    """Heuristik default Patch v2.1 untuk kategori pengeluaran tetap / tagihan."""
+    if (kind or "expense").strip().lower() != "expense":
+        return False
+    lowered = (name or "").strip().lower()
+    if not lowered:
+        return False
+    if any(kw in lowered for kw in _FIXED_SUBSTRINGS):
+        return True
+    return bool(_FIXED_WORD_RE.search(lowered))
+
+
+default_is_fixed_for_category = heuristic_category_is_fixed
+
+
+def effective_category_is_fixed(category: Category | None) -> bool:
+    """Status fixed efektif untuk sebuah kategori (hormati flag eksplisit, fallback heuristik)."""
+    if category is None or (category.kind or "").strip().lower() != "expense":
+        return False
+    if category.is_fixed is not None:
+        return bool(category.is_fixed)
+    return heuristic_category_is_fixed(category.name, category.kind)
+
+
+def effective_tx_is_fixed(tx: Transaction, category: Category | None = None) -> bool:
+    """Status fixed efektif untuk satu transaksi pengeluaran."""
+    if (tx.kind or "").strip().lower() != "expense":
+        return False
+    if tx.is_fixed_override is not None:
+        return bool(tx.is_fixed_override)
+    cat = category if category is not None else tx.category
+    return effective_category_is_fixed(cat)
 
 
 def _sum(db: Session, *conditions) -> int:
@@ -30,9 +70,9 @@ def total_balance(db: Session) -> int:
     return wallet.total_balance(db)
 
 
-def summary(db: Session, period: str) -> dict:
+def summary(db: Session, period: str, cycle_start_day: int = 1) -> dict:
     """Summary periode dengan single query untuk income & expense."""
-    start, end = month_bounds(period)
+    start, end = cycle_utc_bounds(period, cycle_start_day)
     in_month = (Transaction.occurred_at >= start, Transaction.occurred_at < end)
     
     from sqlalchemy import case
@@ -44,7 +84,7 @@ def summary(db: Session, period: str) -> dict:
             func.coalesce(func.sum(case((Transaction.kind == "expense", Transaction.amount), else_=0)), 0).label("expense"),
             func.count(Transaction.id).label("count")
         )
-        .where(*in_month, *ACTIVE, Transaction.kind != "transfer")
+        .where(*in_month, *ACTIVE, Transaction.kind.in_(("income", "expense")))
     ).first()
     
     income = result.income if result else 0
@@ -76,13 +116,13 @@ def analytics(db: Session, period: str) -> dict:
     ).all()
     highest = db.execute(
         select(Transaction.amount, Transaction.merchant, Transaction.kind)
-        .where(Transaction.kind != "transfer", Transaction.occurred_at >= start,
+        .where(Transaction.kind == "expense", Transaction.occurred_at >= start,
                Transaction.occurred_at < end, *ACTIVE)
         .order_by(Transaction.amount.desc()).limit(1)
     ).first()
     active_days = db.scalar(
         select(func.count(func.distinct(func.date(Transaction.occurred_at))))
-        .where(Transaction.kind != "transfer", Transaction.occurred_at >= start,
+        .where(Transaction.kind.in_(("income", "expense")), Transaction.occurred_at >= start,
                Transaction.occurred_at < end, *ACTIVE)
     ) or 0
     account_rows = db.execute(
@@ -138,14 +178,14 @@ def named_range_summary(db: Session, scope: str) -> dict:
     return {**data, "label": label}
 
 
-def cashflow(db: Session, months: int = 6, end_period: str | None = None) -> list[dict]:
+def cashflow(db: Session, months: int = 6, end_period: str | None = None, cycle_start_day: int = 1) -> list[dict]:
     """Pemasukan vs pengeluaran beberapa bulan terakhir untuk chart batang."""
     periods: list[dict] = []
     current = end_period or current_period()
 
     for offset in range(months - 1, -1, -1):
         period = shift_period(current, -offset)
-        data = summary(db, period)
+        data = summary(db, period, cycle_start_day=cycle_start_day)
         periods.append(
             {
                 "period": period,
@@ -198,7 +238,7 @@ def category_totals_range(db: Session, start, end, kind: str = "expense", limit:
         rest = items[limit - 1 :]
         head.append(
             {
-                "name": "Kategori lain",
+                "name": tr("Kategori lain", "Other categories"),
                 "color": "#64748b",
                 "total": sum(item["total"] for item in rest),
                 "pct": sum(item["pct"] for item in rest),
@@ -209,15 +249,15 @@ def category_totals_range(db: Session, start, end, kind: str = "expense", limit:
     return items
 
 
-def category_totals(db: Session, period: str, kind: str = "expense", limit: int = 6) -> list[dict]:
-    start, end = month_bounds(period)
+def category_totals(db: Session, period: str, kind: str = "expense", limit: int = 6, cycle_start_day: int = 1) -> list[dict]:
+    start, end = cycle_utc_bounds(period, cycle_start_day)
     return category_totals_range(db, start, end, kind, limit)
 
 
-def budget_progress(db: Session, period: str) -> list[dict]:
+def budget_progress(db: Session, period: str, cycle_start_day: int = 1) -> list[dict]:
     """Budget bulan ini beserta pemakaiannya per kategori.
     Optimized: single query dengan LEFT JOIN."""
-    start, end = month_bounds(period)
+    start, end = cycle_utc_bounds(period, cycle_start_day)
     
     # Subquery untuk spending per kategori
     spent_subq = (
